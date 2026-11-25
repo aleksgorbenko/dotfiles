@@ -14,7 +14,7 @@ terraform = "latest"
 uv = "latest"
 "npm:markdownlint-cli2" = "latest"
 "npm:ctx7" = "latest"
-"npm:hyperframes" = "latest"
+"npm:hyperframes" = "0.7.71"
 
 [settings]
 lockfile = true
