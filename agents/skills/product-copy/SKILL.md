@@ -11,7 +11,7 @@ description: Write or review marketing copy for an app in Apple's style - websit
 2. Check every claim against the code, data or a measurement before writing it; no claim you cannot point to.
 3. Give each section one job; never repeat a fact in the next section.
 4. Show drafts as plain text for approval before they go on a page.
-5. Run the repo's spelling and prose linters (cspell en-GB, Vale) when it has them.
+5. Run the repo's prose and spelling linter (Vale, en-GB dictionary) when it has one.
 
 ## Voice
 
