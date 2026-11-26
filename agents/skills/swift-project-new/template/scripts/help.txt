@@ -70,9 +70,9 @@ unregister         - Forget every __APP__ copy outside /Applications (DerivedDat
 uninstall          - Quit __APP__, delete the /Applications copy (any build, including TestFlight), unregister stale copies; PURGE=1 also deletes its data, preferences and every privacy permission (tccutil reset All)
 clean             - xcodebuild clean
 clean-all         - quit app, unregister + delete /Applications copy and all DerivedData, reset Shortcuts daemons
-lint              - SwiftLint (--strict), Vale dash rules, cspell en-GB
+lint              - SwiftLint (--strict), Vale dash rules and en-GB spelling
 lint-prose        - Vale: no em dashes or spaced en dashes in docs and comments
-lint-spelling     - cspell en-GB on docs, App Store copy and the string catalog
+lint-spelling     - Vale en-GB spelling on the App Store copy JSON
 lint-workflows    - yamllint, actionlint and zizmor (pedantic) on .github
 audit-images      - fail on images with location or camera metadata (exiftool)
 lint-analyze      - SwiftLint analyzer_rules on package sources changed since main, incremental builds

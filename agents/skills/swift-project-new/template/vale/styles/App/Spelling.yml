@@ -1,0 +1,8 @@
+extends: spelling
+message: "'%s' is not British English or is misspelt."
+level: error
+dictionaries:
+  - en_GB
+filters:
+  - '[a-z]+[A-Z][A-Za-z]*'
+  - 'localizations'
