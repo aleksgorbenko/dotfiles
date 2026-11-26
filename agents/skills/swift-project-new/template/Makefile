@@ -464,7 +464,7 @@ clean-all:
 
 .PHONY: lint
 lint: lint-makefile lint-prose lint-spelling
-	swiftlint lint --strict --quiet
+	swiftlint lint --strict --quiet --cache-path build.noindex/swiftlint
 	@if [ -f $(STRINGS_CATALOG) ]; then python3 scripts/check_strings.py $(STRINGS_CATALOG); fi
 
 .PHONY: lint-makefile
@@ -477,7 +477,7 @@ lint-prose:
 
 .PHONY: lint-spelling
 lint-spelling:
-	npx --yes cspell@9.2.1 --no-progress
+	command git ls-files 'appstore/metadata/*.json' | xargs vale
 
 .PHONY: lint-workflows
 lint-workflows:

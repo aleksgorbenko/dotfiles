@@ -52,6 +52,7 @@ paths:
 
 - Give Debug builds a bundle identifier suffix (`.debug`) and a display name suffix via the xcconfig.
 - Keep build, archive and export output in a `build.noindex/` folder and exclude it from SwiftLint.
+- Keep every tool cache in the git-ignored `build.noindex/` too (`swiftlint lint --cache-path build.noindex/swiftlint`); never in `~/Library/Caches`.
 - Declare every module a package target uses, including modules referenced only through another module's default arguments.
 - Commit every `Package.resolved`, including `<Workspace>.xcworkspace/xcshareddata/swiftpm/Package.resolved`.
 - Never link a package product into a test target that does not import it.
