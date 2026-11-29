@@ -124,18 +124,18 @@ build-direct:
 # --- Debug runs ---
 
 .PHONY: run
-run: build quit-built-app
+run: build quit-built-app unregister
 	open -a "$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration Debug -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILT_PRODUCTS_DIR /{print $$2; exit}')/$(APP_NAME).app"
 
 .PHONY: run-direct
-run-direct: quit-built-app
+run-direct: quit-built-app unregister
 	xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_DIRECT) -configuration Debug -destination '$(DESTINATION)' -allowProvisioningUpdates $(XCODEBUILD_FLAGS) build
 	open -a "$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_DIRECT) -configuration Debug -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILT_PRODUCTS_DIR /{print $$2; exit}')/$(APP_NAME)-Direct.app"
 
 # --- Install to /Applications (Shortcuts/App Intents need a real install,
 
 .PHONY: run-demo
-run-demo: build quit-built-app
+run-demo: build quit-built-app unregister
 	$(DEMO_VARIABLE)=1 "$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration Debug -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILT_PRODUCTS_DIR /{print $$2; exit}')/$(APP_NAME).app/Contents/MacOS/$(APP_NAME)"
 
 .PHONY: demo-app-path
@@ -383,6 +383,11 @@ submit-testflight:
 .PHONY: test
 test: check-test-plan quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
+
+.PHONY: restart-storekit
+restart-storekit:
+	-pkill -KILL -x storekitagent
+	-pkill -KILL -x StoreKitUIServiceMac
 
 .PHONY: quit-built-app
 quit-built-app:

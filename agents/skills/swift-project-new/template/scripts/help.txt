@@ -73,6 +73,7 @@ publish-testflight - package, upload, What to Test, add to 'Public Beta' (DRY_RU
 submit-testflight  - submit the build for Beta App Review (DRY_RUN=1)
 bump               - make bump NEW_VERSION=x.y.z (also increments the build number)
 unregister         - Forget every __APP__ copy outside /Applications (DerivedData, archives, DMGs, Trash) so Shortcuts and permissions use the installed app (DRY_RUN=1)
+restart-storekit   - Restart the StoreKit agents when local StoreKit testing hangs or a payment sheet shows no buttons
 uninstall          - Quit __APP__, delete the /Applications copy (any build, including TestFlight), unregister stale copies; PURGE=1 also deletes its data, preferences and every privacy permission (tccutil reset All)
 clean             - xcodebuild clean
 clean-all         - quit app, unregister + delete /Applications copy and all DerivedData, reset Shortcuts daemons
