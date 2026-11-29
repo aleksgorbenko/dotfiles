@@ -9,7 +9,7 @@ cask "__SLUG__" do
 
   livecheck do
     url "https://__FEED_HOST__/apps/__SLUG__/appcast.xml"
-    strategy :sparkle
+    strategy :sparkle, &:short_version
   end
 
   auto_updates true

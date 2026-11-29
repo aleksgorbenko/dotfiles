@@ -1,4 +1,5 @@
 generate-project - Generate __APP__.xcodeproj from project.yml (XcodeGen)
+update-packages - Update package versions in the workspace and project locks (SWIFTKIT=X.Y.Z sets SwiftKit)
 check-project    - Fail if __APP__.xcodeproj differs from project.yml
 build            - Debug build (appstore scheme)
 build-appstore   - Release-AppStore build
@@ -39,7 +40,7 @@ publish-direct     - preflight, package, then every publish-* step below in orde
 publish-github-release - DMG as a GitHub Release on the releases repo
 publish-appcast    - appcast item in the releases repo
 publish-blog       - release notes on the blog
-publish-lemonsqueezy - DMG upload step for Lemon Squeezy
+publish-creem      - Creem product name, price and description from the blog page
 publish-homebrew   - cask for VERSION into the RELEASES_OWNER/homebrew-tap repo, after check-homebrew
 check-homebrew     - Homebrew style, audit, livecheck, install and uninstall of the cask for the built DMG
 publish-tag        - vX.Y.Z tag on this commit, pushed
@@ -50,7 +51,7 @@ export-appstore    - Export the archive to __APP__.pkg for App Store Connect
 package-appstore   - check-release, archive + export + verify; build number from App Store Connect unless APPSTORE_BUILD=
 verify-appstore    - codesign check on the archived app, entitlements match the source
 preflight-appstore - checks before any App Store / TestFlight step
-status-distribution - every channel for VERSION: App Store, GitHub release, download link, appcast, website links, Lemon Squeezy, Homebrew, tag
+status-distribution - every channel for VERSION: App Store, GitHub release, download link, appcast, website links, Creem, Homebrew, tag
 validate-appstore  - asc submission readiness report for VERSION; blocks while a version is in review
 status-appstore    - App Store versions, latest builds, Beta App Review state, groups, public link (STATUS_BUILDS=5)
 status-xcode-cloud - Latest Xcode Cloud builds per workflow: result, commit, finish time (STATUS_BUILDS=5)
@@ -59,7 +60,10 @@ setup-xcode-cloud  - Xcode Cloud workflows from appstore/xcode-cloud.json, after
 generate-appstore  - description + promotional text from the blog page (BLOG_DIR=)
 setup-appstore     - everything in appstore/: listing (asc metadata push), app.json settings, review notes, in-app purchases, screenshots; stops on a live version (DRY_RUN=1)
 setup-appstore-promotional-text - only the promotional text, the one field a live version accepts (DRY_RUN=1)
+setup-appstore-purchases - in-app purchases, prices, offer codes and their one-time codes; works on a live version (DRY_RUN=1)
+list-appstore-offer-codes - unsent one-time offer codes; LIMIT=N prints N ready-to-send messages from appstore/offer-code-message.txt and marks them sent
 generate-storekit  - __APP__.storekit for local purchases from appstore/in-app-purchases.json and app.json
+check-packages-resolved - fail when the workspace or project Package.resolved is out of date (as Xcode Cloud does)
 publish-appstore   - setup-appstore, package, upload, attach the build to the version (DRY_RUN=1, SKIP_BUILD=1)
 submit-appstore    - submit the attached build for App Review (DRY_RUN=1)
 setup-testflight   - TestFlight test information, review contact, 'Public Beta' group with public link (DRY_RUN=1)
@@ -72,7 +76,7 @@ clean             - xcodebuild clean
 clean-all         - quit app, unregister + delete /Applications copy and all DerivedData, reset Shortcuts daemons
 lint              - SwiftLint (--strict), Vale dash rules and en-GB spelling
 lint-prose        - Vale: no em dashes or spaced en dashes in docs and comments
-lint-spelling     - Vale en-GB spelling on the App Store copy JSON
+lint-spelling     - Vale en-GB spelling on docs, App Store copy and the string catalog
 lint-workflows    - yamllint, actionlint and zizmor (pedantic) on .github
 audit-images      - fail on images with location or camera metadata (exiftool)
 lint-analyze      - SwiftLint analyzer_rules on package sources changed since main, incremental builds
@@ -82,5 +86,6 @@ fmt-check         - swift-format lint (--strict), no changes written
 scan-secrets      - gitleaks over the full git history
 scan-staged-secrets - gitleaks over staged changes (pre-commit)
 scan-dependencies - OSV-Scanner over every Package.resolved
+scan-dead-code    - outskirts: fails on any code unused outside tests
 install-hooks     - Install lefthook git hooks
 generate-licences - Third-party licence acknowledgements (build.noindex/licences), fail on a missing licence

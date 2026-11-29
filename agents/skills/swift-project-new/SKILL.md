@@ -31,6 +31,6 @@ description: Create a new macOS app from an XcodeGen project.yml template with t
 | `docs/adr/README.md` | empty index; no template ADRs |
 | Other repos | `storefronts` `new-product`, `brand-assets-kit` `new-product`, website `new-app`, `infra-github` `new-repo` |
 
-- Set `SPARKLE_PUBLIC_ED_KEY`, `APP_STORE_APP_ID`, `LEMON_SQUEEZY_PRODUCT_ID` and `LEMON_SQUEEZY_CHECKOUT_URL` once they exist.
+- Set `SPARKLE_PUBLIC_ED_KEY`, `APP_STORE_APP_ID` and `CREEM_CHECKOUT_URL` once they exist.
 - Add packages and targets by editing `project.yml`, then `make generate-project`; set `ANALYZE_PACKAGES` once local packages exist.
 - Reusable code lives in SwiftKit (`https://github.com/aleksgorbenko/SwiftKit`): `SystemKit`, `FuzzyRank`, `UpdaterInterface`, `SparkleUpdater`, `LicenceKit`, `LicenceKitAppStore`, `LicenceKitDirect`, `LicenceKitUI`, `SettingsKit` (Settings tabs, sections, rows, pickers, badges; `LicenceSettingsTabView` lives in `LicenceKitUI`).

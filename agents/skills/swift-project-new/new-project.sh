@@ -23,7 +23,7 @@ fill() {
     -e "s|__TEAM_ID__|$TEAM_ID|g" -e "s|__OWNER__|$OWNER|g" -e "s|__MACOS__|$macos|g" \
     -e "s|__DEVELOPER_ID_CERTIFICATE__|$DEVELOPER_ID_CERTIFICATE|g" \
     -e "s|__RELEASES_OWNER__|$RELEASES_OWNER|g" -e "s|__FEED_HOST__|$FEED_HOST|g" -e "s|__FEED_REPO__|$FEED_REPO|g" \
-    -e "s|__LEMON_SQUEEZY_STORE_ID__|$LEMON_SQUEEZY_STORE_ID|g" -e "s|__BASE_TERRITORY__|$BASE_TERRITORY|g" \
+    -e "s|__BASE_TERRITORY__|$BASE_TERRITORY|g" \
     -e "s|__LOCALE__|$LOCALE|g" -e "s|__CONTACT_EMAIL__|$CONTACT_EMAIL|g" \
     -e "s|__CONTACT_FIRST_NAME__|$CONTACT_FIRST_NAME|g" -e "s|__CONTACT_LAST_NAME__|$CONTACT_LAST_NAME|g" \
     -e "s|__CONTACT_PHONE__|$CONTACT_PHONE|g" -e "s|__YEAR__|$(date +%Y)|g" "$1" > "$2"

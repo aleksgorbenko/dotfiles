@@ -38,7 +38,12 @@ def parse(text):
     return None, sections
 
 
+DIRECT_ONLY = " †"
+EMOJI = re.compile(r"^[☀-➿\U0001f000-\U0001faff‍️]+\s*")
+
+
 def plain(text):
+    text = EMOJI.sub("", text)
     return re.sub(r"\*\*(.+?)\*\*|`(.+?)`", lambda match: match.group(1) or match.group(2), text)
 
 
@@ -46,7 +51,12 @@ def appstore_text(text):
     first_release, sections = parse(text)
     if first_release:
         return first_release + "\n"
-    return "\n".join(f"{name}:\n" + "".join(f"• {plain(bullet)}\n" for bullet in bullets) for name, bullets in sections)
+    sections = [(name, [bullet for bullet in bullets if not bullet.endswith(DIRECT_ONLY)]) for name, bullets in sections]
+    return "\n".join(f"{name}:\n" + "".join(f"• {plain(bullet)}\n" for bullet in bullets) for name, bullets in sections if bullets)
+
+
+def direct_text(text):
+    return "\n".join(line.removesuffix(DIRECT_ONLY) for line in text.splitlines()) + "\n"
 
 
 def review_section(review_notes, title):
@@ -102,7 +112,7 @@ def blog_add(page_path, version, date, notes_path):
     day = datetime.date.fromisoformat(date)
     front_matter, preamble, sections = split_page(open(page_path, encoding="utf-8").read())
     sections = [section for section in sections if section_version(section) != version]
-    entry = f"## {version}\n\n{day.day} {day:%B %Y}\n\n{notes.strip()}\n"
+    entry = f"## {version}\n\n{day.day} {day:%B %Y}\n\n{direct_text(notes).strip()}\n"
     open(page_path, "w", encoding="utf-8").write(join_page(front_matter, preamble, [entry] + sections))
 
 
@@ -120,6 +130,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check").add_argument("notes")
     commands.add_parser("appstore").add_argument("notes")
+    commands.add_parser("direct").add_argument("notes")
     testing = commands.add_parser("what-to-test")
     testing.add_argument("notes")
     testing.add_argument("--review-information", required=True)
@@ -139,6 +150,8 @@ def main():
             parse(open(args.notes, encoding="utf-8").read())
         elif args.command == "appstore":
             sys.stdout.write(appstore_text(open(args.notes, encoding="utf-8").read()))
+        elif args.command == "direct":
+            sys.stdout.write(direct_text(open(args.notes, encoding="utf-8").read()))
         elif args.command == "what-to-test":
             review = json.load(open(args.review_information, encoding="utf-8"))["notes"]
             sys.stdout.write(what_to_test_text(open(args.notes, encoding="utf-8").read(), review, args.feedback_email))

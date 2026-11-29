@@ -43,9 +43,19 @@ verify_artifacts() {
   log "artifacts match $VERSION ($BUILD)"
 }
 
+direct_notes() {
+  local file
+  file="$(mktemp)"
+  python3 scripts/release-notes.py direct "$NOTES" > "$file"
+  echo "$file"
+}
+
 github_release() {
   log "GitHub release $TAG on $RELEASES_REPO"
-  run gh release create "$TAG" "$DMG" --repo "$RELEASES_REPO" --title "$APP_NAME $VERSION" --notes-file "$NOTES"
+  local latest
+  latest="$(mktemp -d)/$APP_NAME.dmg"
+  cp "$DMG" "$latest"
+  run gh release create "$TAG" "$DMG" "$latest" --repo "$RELEASES_REPO" --title "$APP_NAME $VERSION" --notes-file "$(direct_notes)"
 }
 
 appcast() {
@@ -54,7 +64,7 @@ appcast() {
   signature_line="$("$SPARKLE_BIN/sign_update" "$DMG")"
   python3 scripts/appcast-add-item.py \
     --appcast "$RELEASES_DIR/$APPCAST_PATH" --title "$APP_NAME $VERSION" --build "$BUILD" --version "$VERSION" \
-    --min-os "$MIN_OS" --url "$DMG_URL" --signature-line "$signature_line" --notes "$NOTES"
+    --min-os "$MIN_OS" --url "$DMG_URL" --signature-line "$signature_line" --notes "$(direct_notes)"
   push_repo "$RELEASES_DIR" "$APPCAST_PATH" "Release $APP_NAME $VERSION"
 }
 
@@ -108,9 +118,10 @@ homebrew() {
   run git -C "$TAP_DIR" push origin HEAD:main
 }
 
-lemonsqueezy_file() {
-  log "Lemon Squeezy $APP_SLUG: upload $DMG_NAME by hand"
-  make -C "$LEMONSQUEEZY_DIR" file SLUG="$APP_SLUG" FILE="$PWD/$DMG"
+creem_product() {
+  log "Creem $APP_SLUG product from the blog page"
+  make -C "$CREEM_DIR" generate SLUG="$APP_SLUG"
+  make -C "$CREEM_DIR" publish SLUG="$APP_SLUG" DRY_RUN="$DRY_RUN"
 }
 
 case "${1:-}" in
@@ -120,9 +131,9 @@ case "${1:-}" in
   publish-appcast) appcast ;;
   publish-blog) blog ;;
   publish-gumroad) gumroad_file ;;
-  publish-lemonsqueezy) lemonsqueezy_file ;;
+  publish-creem) creem_product ;;
   check-homebrew) check_homebrew ;;
   publish-homebrew) homebrew ;;
   publish-tag) tag ;;
-  *) fail "usage: $0 preflight|verify-artifacts|publish-github-release|publish-appcast|publish-blog|publish-gumroad|publish-lemonsqueezy|check-homebrew|publish-homebrew|publish-tag" ;;
+  *) fail "usage: $0 preflight|verify-artifacts|publish-github-release|publish-appcast|publish-blog|publish-gumroad|publish-creem|check-homebrew|publish-homebrew|publish-tag" ;;
 esac

@@ -19,9 +19,10 @@ SKIP_BUILD ?= 0
 DEMO_VARIABLE := $(shell printf '%s' '$(APP_NAME)' | tr a-z A-Z)_DEMO
 GUMROAD_SLUG ?= $(APP_SLUG)
 GUMROAD_DIR ?= $(HOME)/src/proj/storefronts/gumroad
-LEMONSQUEEZY_DIR ?= $(HOME)/src/proj/storefronts/lemonsqueezy
+CREEM_DIR ?= $(HOME)/src/proj/storefronts/creem
 
 WORKSPACE := __APP__.xcworkspace
+PROJECT := __APP__.xcodeproj
 XCODE_CLOUD_CONTAINER := __APP__.xcodeproj
 SCHEME_APPSTORE := __APP__
 SCHEME_DIRECT := __APP__-Direct
@@ -81,9 +82,23 @@ help:
 generate-project:
 	xcodegen generate --spec project.yml --quiet
 
+.PHONY: update-packages
+update-packages:
+	scripts/update-packages.sh "$(SWIFTKIT)"
+	$(MAKE) generate-project
+	command git checkout -- __APP__.xcodeproj/xcshareddata/xcschemes
+	xcodebuild -resolvePackageDependencies -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -quiet
+	xcodebuild -resolvePackageDependencies -project $(PROJECT) -scheme $(SCHEME_APPSTORE) -quiet
+
+.PHONY: check-packages-resolved
+check-packages-resolved:
+	xcodebuild -resolvePackageDependencies -disableAutomaticPackageResolution -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -quiet
+	xcodebuild -resolvePackageDependencies -disableAutomaticPackageResolution -project $(PROJECT) -scheme $(SCHEME_APPSTORE) -quiet
+
 .PHONY: check-project
 check-project:
-	@schemes=$$(mktemp -d) && cp -R __APP__.xcodeproj/xcshareddata/xcschemes "$$schemes/" && \
+	@schemes=build.noindex/check-project-schemes; rm -rf "$$schemes" && mkdir -p "$$schemes" && \
+	cp -R __APP__.xcodeproj/xcshareddata/xcschemes "$$schemes/" || exit 1; \
 	xcodegen generate --spec project.yml --quiet; status=$$?; \
 	rm -rf __APP__.xcodeproj/xcshareddata/xcschemes && cp -R "$$schemes/xcschemes" __APP__.xcodeproj/xcshareddata/ && rm -rf "$$schemes"; \
 	[ $$status -eq 0 ] && command git diff --exit-code --stat -- __APP__.xcodeproj/project.pbxproj
@@ -193,7 +208,7 @@ package-direct: check-release archive-direct export-direct notarize-direct dmg-d
 
 RELEASE_ENV = APP_NAME=$(APP_NAME) APP_SLUG=$(APP_SLUG) VERSION=$(VERSION) BUILD=$(BUILD) MIN_OS=$(MIN_OS) \
 	RELEASES_OWNER=$(RELEASES_OWNER) FEED_HOST=$(FEED_HOST) FEED_REPO=$(FEED_REPO) DMG=$(DMG_DIRECT) APP_PATH=$(APP_DIRECT) SPARKLE_BIN=$(SPARKLE_BIN) \
-	DRY_RUN=$(DRY_RUN) GUMROAD_SLUG=$(GUMROAD_SLUG) GUMROAD_DIR=$(GUMROAD_DIR) LEMONSQUEEZY_DIR=$(LEMONSQUEEZY_DIR)
+	DRY_RUN=$(DRY_RUN) GUMROAD_SLUG=$(GUMROAD_SLUG) GUMROAD_DIR=$(GUMROAD_DIR) CREEM_DIR=$(CREEM_DIR)
 PUBLISH = $(RELEASE_ENV) scripts/publish-direct.sh
 UNPUBLISH = $(RELEASE_ENV) scripts/unpublish-direct.sh
 
@@ -206,7 +221,7 @@ bump:
 preflight-direct:
 	$(PUBLISH) preflight
 
-PUBLISH_DIRECT_STEPS := publish-github-release publish-appcast publish-blog publish-lemonsqueezy publish-homebrew publish-tag
+PUBLISH_DIRECT_STEPS := publish-github-release publish-appcast publish-blog publish-creem publish-homebrew publish-tag
 
 .PHONY: publish-direct
 publish-direct:
@@ -277,8 +292,8 @@ status-appstore:
 .PHONY: status-distribution
 status-distribution:
 	APP_NAME=$(APP_NAME) APP_SLUG=$(APP_SLUG) VERSION=$(VERSION) FEED_HOST=$(FEED_HOST) RELEASES_OWNER=$(RELEASES_OWNER) \
-		APP_STORE_APP_ID=$(APP_STORE_APP_ID) CHECKOUT_URL='$(call xcconfig,LEMON_SQUEEZY_CHECKOUT_URL)' \
-		LEMONSQUEEZY_DIR=$(LEMONSQUEEZY_DIR) DMG=$(DMG_DIRECT) python3 scripts/distribution_status.py
+		APP_STORE_APP_ID=$(APP_STORE_APP_ID) CHECKOUT_URL='$(call xcconfig,CREEM_CHECKOUT_URL)' \
+		CREEM_DIR=$(CREEM_DIR) python3 scripts/distribution_status.py
 
 .PHONY: validate-appstore
 validate-appstore:
@@ -315,6 +330,15 @@ setup-appstore-promotional-text:
 generate-storekit:
 	python3 scripts/storekit_config.py --products appstore/in-app-purchases.json \
 		--app-config appstore/app.json --output __APP__.storekit
+
+.PHONY: setup-appstore-purchases
+setup-appstore-purchases:
+	$(APPSTORE) preflight
+	$(APPSTORE) $@
+
+.PHONY: list-appstore-offer-codes
+list-appstore-offer-codes:
+	$(APPSTORE) $@
 
 .PHONY: publish-appstore
 publish-appstore:
@@ -390,7 +414,7 @@ check-release:
 	python3 scripts/check_warnings.py build.noindex/xcodebuild.log
 
 .PHONY: check-release-gates
-check-release-gates: check-project lint lint-workflows audit-images lint-analyze-full fmt-check test-scripts scan-secrets scan-dependencies test-coverage
+check-release-gates: check-project check-packages-resolved lint lint-workflows audit-images lint-analyze-full fmt-check test-scripts scan-secrets scan-dependencies scan-dead-code test-coverage test-keychain
 
 .PHONY: check-warnings
 check-warnings:
@@ -477,7 +501,7 @@ lint-prose:
 
 .PHONY: lint-spelling
 lint-spelling:
-	command git ls-files 'appstore/metadata/*.json' | xargs vale
+	command git ls-files 'appstore/metadata/*.json' appstore/in-app-purchases.json $(STRINGS_CATALOG) | xargs vale
 
 .PHONY: lint-workflows
 lint-workflows:
@@ -522,6 +546,12 @@ scan-staged-secrets:
 .PHONY: scan-dependencies
 scan-dependencies:
 	osv-scanner scan source -r .
+
+OUTSKIRTS_FORMAT ?= xcode
+
+.PHONY: scan-dead-code
+scan-dead-code:
+	outskirts scan --strict --format $(OUTSKIRTS_FORMAT) -- -destination '$(DESTINATION)' $(XCODEBUILD_FLAGS)
 
 .PHONY: install-hooks
 install-hooks:

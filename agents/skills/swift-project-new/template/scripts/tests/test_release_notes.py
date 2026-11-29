@@ -73,6 +73,27 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "New:\n• Release notes in Settings.\n\nFixed:\n• Crash when closing the last tab.\n")
 
+    def test_appstore_drops_the_emoji_that_opens_a_bullet(self):
+        self.notes.write_text("### New\n- ✨ Release notes in **Settings**.\n- 🛍️ Buy with Creem.\n\n### Fixed\n- ⌘C copies the link.\n")
+
+        result = self.run_script("appstore", str(self.notes))
+
+        self.assertEqual(result.stdout, "New:\n• Release notes in Settings.\n• Buy with Creem.\n\nFixed:\n• ⌘C copies the link.\n")
+
+    def test_appstore_leaves_out_direct_only_bullets_and_their_empty_sections(self):
+        self.notes.write_text("### Improved\n- 🔑 Licences come from Creem. †\n\n### Fixed\n- 🪟 Tabs restore their window.\n")
+
+        result = self.run_script("appstore", str(self.notes))
+
+        self.assertEqual(result.stdout, "Fixed:\n• Tabs restore their window.\n")
+
+    def test_direct_keeps_direct_only_bullets_without_the_marker(self):
+        self.notes.write_text("### Improved\n- 🔑 Licences come from Creem. †\n")
+
+        result = self.run_script("direct", str(self.notes))
+
+        self.assertEqual(result.stdout, "### Improved\n- 🔑 Licences come from Creem.\n")
+
     def test_appstore_keeps_first_release_line(self):
         self.notes.write_text("Initial release.\n")
 

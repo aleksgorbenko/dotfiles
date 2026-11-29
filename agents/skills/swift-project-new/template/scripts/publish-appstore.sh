@@ -7,6 +7,8 @@ APP_CONFIG="appstore/app.json"
 LISTING_DIR="appstore/metadata"
 REVIEW_INFORMATION="appstore/metadata/review-information.json"
 PURCHASES="appstore/in-app-purchases.json"
+OFFER_CODES_SENT="appstore/offer-codes-sent"
+OFFER_CODE_MESSAGE="appstore/offer-code-message.txt"
 XCCONFIG="xcconfigs/Config.xcconfig"
 ENTITLEMENTS="$APP_NAME/$APP_NAME.entitlements"
 XCODE_CLOUD="appstore/xcode-cloud.json"
@@ -497,6 +499,83 @@ setup_purchases() {
       --base-territory "$(config .inAppPurchasePrices.baseTerritory)" --prices "$(jq -r .prices <<<"$plan")" --output json
   done < <(config '.inAppPurchasePrices.prices | keys[]')
   rm -rf "$scratch"
+  setup_offer_codes "$territories"
+}
+
+offer_code_id() {
+  asc iap offer-codes list --app "$APP_STORE_APP_ID" --iap-id "$1" --paginate --output json \
+    | jq -r --arg name "$2" '.data[] | select(.attributes.name == $name) | .id'
+}
+
+one_time_code_batches() {
+  ASC_APP_ID='' asc iap offer-codes one-time-codes list --offer-code-id "$1" --paginate --output json \
+    | jq -c '[.data[] | select(.attributes.environment == "PRODUCTION" and .attributes.active)]'
+}
+
+setup_offer_codes() {
+  local territories="$1" product_id entry name code_id quantity expiration issued
+  while read -r product_id; do
+    while read -r entry; do
+      name="$(jq -r .name <<<"$entry")"
+      [ "$(jq -r .price <<<"$entry")" = 0 ] || fail "$APP_CONFIG: offer code $name must be free"
+      code_id="$(offer_code_id "$product_id" "$name")"
+      if [ -n "$code_id" ]; then
+        unchanged "$product_id offer code $name"
+      else
+        log "$product_id offer code $name, free in every territory"
+        if [ "$DRY_RUN" = 1 ]; then
+          echo "[dry-run] asc iap offer-codes create --iap-id $product_id --name $name"
+          continue
+        fi
+        code_id="$(asc iap offer-codes create --app "$APP_STORE_APP_ID" --iap-id "$product_id" --name "$name" \
+          --eligibilities "$(jq -r '.eligibilities | join(",")' <<<"$entry")" \
+          --prices "$(tr ',' '\n' <<<"$territories" | sed 's/$/:FREE/' | paste -sd, -)" --output json | jq -r .data.id)"
+        [ -n "$code_id" ] && [ "$code_id" != null ] || fail "offer code $name was not created"
+      fi
+      quantity="$(jq -r .oneTimeCodes.quantity <<<"$entry")"
+      expiration="$(jq -r .oneTimeCodes.expirationDate <<<"$entry")"
+      issued="$(one_time_code_batches "$code_id" | jq '[.[].attributes.numberOfCodes] | add // 0')"
+      if [ "$issued" -ge "$quantity" ]; then
+        unchanged "$name one-time codes ($issued)"
+        continue
+      fi
+      log "$name: $((quantity - issued)) one-time codes until $expiration"
+      ASC_APP_ID='' run_quiet asc iap offer-codes one-time-codes create --offer-code-id "$code_id" \
+        --quantity "$((quantity - issued))" --expiration-date "$expiration" --environment PRODUCTION --output json
+    done < <(config -c --arg id "$product_id" '.inAppPurchaseOfferCodes[$id][]')
+  done < <(config '(.inAppPurchaseOfferCodes // {}) | keys[]')
+}
+
+list_appstore_offer_codes() {
+  local limit="${LIMIT:-}" product_id name code_id batches codes sent unsent picked code
+  [ -z "$limit" ] || [[ "$limit" =~ ^[1-9][0-9]*$ ]] || fail "LIMIT must be a positive number"
+  mkdir -p "$OFFER_CODES_SENT"
+  while read -r product_id; do
+    while read -r name; do
+      code_id="$(offer_code_id "$product_id" "$name")"
+      [ -n "$code_id" ] || fail "no offer code $name: run make setup-appstore-purchases"
+      batches="$(one_time_code_batches "$code_id")"
+      codes="$(jq -r '.[].id' <<<"$batches" | while read -r batch; do
+        ASC_APP_ID='' asc iap offer-codes one-time-codes values --one-time-code-id "$batch" --output json | jq -r '.codes[]'
+      done)"
+      sent="$OFFER_CODES_SENT/$name.txt"
+      touch "$sent"
+      unsent="$(grep -v -x -F -f "$sent" <<<"$codes" || true)"
+      log "$name: $(grep -c . <<<"$codes") codes, $(grep -c . "$sent" || true) sent, $(grep -c . <<<"$unsent" || true) left, expire $(jq -r '[.[].attributes.expirationDate] | min' <<<"$batches")"
+      if [ -z "$limit" ]; then
+        printf '%s\n' "$unsent"
+        continue
+      fi
+      picked="$(head -n "$limit" <<<"$unsent")"
+      [ -n "$picked" ] || fail "no unsent $name codes left"
+      printf '%s\n' "$picked" >> "$sent"
+      while read -r code; do
+        printf '\n----- %s -----\n' "$code"
+        sed "s/{{CODE}}/$code/g" "$OFFER_CODE_MESSAGE"
+      done <<<"$picked"
+      log "$name: marked $(grep -c . <<<"$picked") as sent in $sent"
+    done < <(config --arg id "$product_id" '.inAppPurchaseOfferCodes[$id][].name')
+  done < <(config '(.inAppPurchaseOfferCodes // {}) | keys[]')
 }
 
 setup_purchase_review_screenshots() {
@@ -527,10 +606,18 @@ validate_appstore() {
   python3 scripts/appstore_validate.py "$APP_STORE_APP_ID" "$VERSION"
 }
 
+pending_purchases() {
+  asc iap list --app "$APP_STORE_APP_ID" --output json \
+    | jq -r '.data[] | select(.attributes.state != "APPROVED") | .attributes.productId'
+}
+
 submit_appstore() {
-  local draft draft_version product_id
+  local draft draft_version product_id pending
   build_number="$(archive_build_number)"
-  web_session || fail "in-app purchases join the submission through the Apple web session: run asc web auth login --apple-id EMAIL"
+  pending="$(pending_purchases)"
+  if [ -n "$pending" ]; then
+    web_session || fail "in-app purchases join the submission through the Apple web session: run asc web auth login --apple-id EMAIL"
+  fi
   version="$(version_id)"
   draft="$(review_draft)"
   draft_version="$(jq -r '.version // empty' <<<"$draft")"
@@ -546,9 +633,10 @@ submit_appstore() {
     run_quiet asc review items add --submission "$draft" --item-type appStoreVersions --item-id "$version" --output json
   fi
   while read -r product_id; do
+    [ -n "$product_id" ] || continue
     log "App Review draft: add $product_id"
     run_quiet asc web review iaps attach --app "$APP_STORE_APP_ID" --iap-id "$product_id" --submission "$draft" --confirm --output json
-  done < <(jq -r '.products[].productId' "$PURCHASES")
+  done <<<"$pending"
   log "App Store readiness of $VERSION"
   validate_appstore
   log "App Review submission of $VERSION ($build_number) with its in-app purchases"
@@ -564,11 +652,13 @@ case "${1:-}" in
   setup-appstore) setup_appstore ;;
   setup-xcode-cloud) setup_xcode_cloud ;;
   setup-appstore-promotional-text) setup_appstore_promotional_text ;;
+  setup-appstore-purchases) setup_purchases ;;
+  list-appstore-offer-codes) list_appstore_offer_codes ;;
   setup-testflight) setup_testflight ;;
   publish-testflight) publish_testflight ;;
   submit-testflight) submit_testflight ;;
   publish-appstore) publish_appstore ;;
   validate-appstore) validate_appstore ;;
   submit-appstore) submit_appstore ;;
-  *) fail "usage: $0 preflight|status|status-xcode-cloud|next-build-number|create-appstore|setup-appstore|setup-xcode-cloud|setup-appstore-promotional-text|setup-testflight|publish-testflight|submit-testflight|publish-appstore|validate-appstore|submit-appstore" ;;
+  *) fail "usage: $0 preflight|status|status-xcode-cloud|next-build-number|create-appstore|setup-appstore|setup-xcode-cloud|setup-appstore-promotional-text|setup-appstore-purchases|list-appstore-offer-codes|setup-testflight|publish-testflight|submit-testflight|publish-appstore|validate-appstore|submit-appstore" ;;
 esac
