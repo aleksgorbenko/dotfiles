@@ -88,6 +88,18 @@ analyzer_rules:
   - typesafe_array_init
 
 custom_rules:
+  view_no_system_calls:
+    name: "Views make no system calls"
+    included: ".*View\\.swift$"
+    regex: "\\b(NSApp|NSApplication\\.shared|NSWorkspace|Bundle\\.main|FileManager|NSPasteboard|UserDefaults|ProcessInfo|NSScreen)\\b"
+    message: "Resolve system data at the composition root and pass it in."
+    severity: error
+  view_builds_no_services:
+    name: "Views build and call no services"
+    included: ".*View\\.swift$"
+    regex: "\\b[A-Z][A-Za-z]*(Service|Provider|Probe|Store|Router|Opener|Controller|Checker|Quitter|Updater|Editor|Highlighter|Formatter)\\b\\s*[.(]"
+    message: "Views call only view-model intents and given closures."
+    severity: error
   whole_point_size:
     name: "Sizes are whole points"
     regex: "(CGFloat\\s*=\\s*|(width|height|spacing|padding|lineWidth|cornerRadius|radius|size|inset|gap|offset|minWidth|minHeight|maxWidth|maxHeight|x|y):\\s*|\\.(padding|offset)\\(\\s*)\\d+\\.\\d+\\b"
