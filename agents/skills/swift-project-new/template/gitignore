@@ -47,3 +47,7 @@ docs/*
 *.p12
 *.mobileprovision
 *.provisionprofile
+
+Packages/*/Package.resolved
+
+/appstore/offer-codes-sent/

@@ -102,14 +102,15 @@ def _tag(version: str) -> Check:
     return Check("problem", "Tag", f"no v{version} on {repo}")
 
 
-def _github_release(releases_repo: str, version: str, dmg_name: str) -> Check:
+def _github_release(releases_repo: str, version: str, dmg_names: list[str]) -> Check:
     result = _run("gh", "release", "view", f"v{version}", "--repo", releases_repo, "--json", "assets")
     if result.returncode != 0:
         return Check("problem", "GitHub release", f"no release v{version} on {releases_repo}")
     assets = [asset["name"] for asset in json.loads(result.stdout).get("assets", [])]
-    if dmg_name not in assets:
-        return Check("problem", "GitHub release", f"v{version} has no {dmg_name}")
-    return Check("ok", "GitHub release", f"v{version} with {dmg_name}")
+    missing = [name for name in dmg_names if name not in assets]
+    if missing:
+        return Check("problem", "GitHub release", f"v{version} has no {', '.join(missing)}")
+    return Check("ok", "GitHub release", f"v{version} with {', '.join(dmg_names)}")
 
 
 def _download(url: str) -> Check:
@@ -119,17 +120,11 @@ def _download(url: str) -> Check:
     return Check("ok", "Download link", url)
 
 
-def _lemon_squeezy(directory: str, slug: str, dmg: str) -> Check:
+def _creem(directory: str, slug: str) -> Check:
     product = _run("make", "-C", directory, "check", f"SLUG={slug}")
     if product.returncode != 0:
-        return Check("problem", "Lemon Squeezy", "product differs from storefronts - run make -C lemonsqueezy check")
-    if not os.path.isfile(dmg):
-        return Check("note", "Lemon Squeezy", f"product matches; no local {os.path.basename(dmg)} to compare the file")
-    file = _run("make", "-C", directory, "check-file", f"SLUG={slug}", f"FILE={os.path.abspath(dmg)}")
-    if file.returncode != 0:
-        errors = [line for line in (file.stderr + file.stdout).splitlines() if line.startswith("error:")]
-        return Check("problem", "Lemon Squeezy", errors[0] if errors else "file check failed")
-    return Check("ok", "Lemon Squeezy", f"product matches, serves {os.path.basename(dmg)}")
+        return Check("problem", "Creem", "product differs from storefronts - run make -C creem check")
+    return Check("ok", "Creem", "product matches storefronts")
 
 
 def _homebrew(owner: str, token: str, version: str) -> Check:
@@ -143,19 +138,21 @@ def main() -> int:
     host = env["FEED_HOST"]
     dmg_name = f"{app_name}-{version}.dmg"
     download_url = f"https://{host}/apps/{slug}/download/v{version}/{dmg_name}"
+    latest_url = f"https://{host}/apps/{slug}/download/latest"
     app_store_url = f"https://apps.apple.com/app/id{env['APP_STORE_APP_ID']}"
     checkout_url = env["CHECKOUT_URL"].replace("$()", "")
 
     checks = [_app_store(env["APP_STORE_APP_ID"], version)]
-    checks.append(_github_release(f"{env['RELEASES_OWNER']}/{slug}-releases", version, dmg_name))
+    checks.append(_github_release(f"{env['RELEASES_OWNER']}/{slug}-releases", version, [dmg_name, f"{app_name}.dmg"]))
     checks.append(_download(download_url))
+    checks.append(_download(latest_url))
     feed_status, feed = _fetch(f"https://{host}/apps/{slug}/appcast.xml")
     feed_ok = feed_status == 200
     checks.append(appcast_check(feed, version, download_url) if feed_ok else Check("problem", "Appcast", f"returns {feed_status}"))
     page_status, page = _fetch(f"https://{host}/apps/{slug}/")
     page_ok = page_status == 200
-    checks.append(website_check(page, [checkout_url, app_store_url, download_url]) if page_ok else Check("problem", "Website", f"returns {page_status}"))
-    checks.append(_lemon_squeezy(env["LEMONSQUEEZY_DIR"], slug, env["DMG"]))
+    checks.append(website_check(page, [checkout_url, app_store_url, latest_url]) if page_ok else Check("problem", "Website", f"returns {page_status}"))
+    checks.append(_creem(env["CREEM_DIR"], slug))
     checks.append(_homebrew(env["RELEASES_OWNER"], slug, version))
     checks.append(_tag(version))
 

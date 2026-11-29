@@ -7,15 +7,12 @@ description: Create a new macOS app from an XcodeGen project.yml template with t
 
 1. Ask for the app name (UpperCamelCase) and minimum macOS version.
 2. First time on this Mac: copy `owner.env.example` to `~/.config/swift-project-new/owner.env` (0600) and fill it; it never goes into a repo.
-3. Run `~/.claude/skills/swift-project-new/new-project.sh <dir> <AppName> [macos]`.
-4. Run every `todo:` line it prints once that repo has the target.
-5. In `<dir>`: `git init`, `make install-hooks`, `make check-release`; it must pass before the first commit.
-6. Commit everything, including the generated `.xcodeproj` and test plans.
+3. Once per Mac: `asc web auth login --apple-id EMAIL`.
+4. Run `~/.claude/skills/swift-project-new/new-project.sh <dir> <AppName> [macos]`: it writes the project, runs `make install-hooks` and `make check-release`, makes the first commit, then runs `make setup-ci` when the GitHub repo exists.
+5. Run every `todo:` line it prints, in order; the last is `make setup-ci`.
+6. `make setup-ci` stops once for the only Apple step without an API: in the Xcode window it opens on `<App>.xcodeproj`, choose Integrate > Create Workflow and grant the private SwiftKit repo; it waits, then applies `appstore/xcode-cloud.json` and fails unless the first Xcode Cloud run passes.
 7. Run `swift-project-docs` for APP.md and DOMAIN.md; add each enforced word to `.swiftlint.yml` `custom_rules` and `scripts/check_strings.py` `BANNED`.
 8. Propose ADRs for the project's decisions; write each only after the owner agrees.
-9. Run `make create-appstore` (once per Mac: `asc web auth login --apple-id EMAIL`): it registers the bundle ID, applies capabilities, creates the App Store app and writes `APP_STORE_APP_ID`.
-10. Run the `open -a … <App>.xcodeproj` line it prints; the `.xcodeproj`, never the root `.xcworkspace` (its loose file references fail onboarding with "Could not determine project name"). Choose Integrate > Create Workflow, grant the private SwiftKit repo in App Store Connect, and commit `xcshareddata/xcodecloud/manifest.json`.
-11. Run `make setup-xcode-cloud`: it turns the workflow Xcode made into the one in `appstore/xcode-cloud.json`; leave GitHub's macOS jobs off (`MACOS_CI` unset).
 
 ## What the script makes
 
@@ -31,6 +28,6 @@ description: Create a new macOS app from an XcodeGen project.yml template with t
 | `docs/adr/README.md` | empty index; no template ADRs |
 | Other repos | `storefronts` `new-product`, `brand-assets-kit` `new-product`, website `new-app`, `infra-github` `new-repo` |
 
-- Set `SPARKLE_PUBLIC_ED_KEY`, `APP_STORE_APP_ID`, `LEMON_SQUEEZY_PRODUCT_ID` and `LEMON_SQUEEZY_CHECKOUT_URL` once they exist.
-- Add packages and targets by editing `project.yml`, then `make generate-project`; set `ANALYZE_PACKAGES` once local packages exist.
+- Set `SPARKLE_PUBLIC_ED_KEY`, `APP_STORE_APP_ID` and `CREEM_CHECKOUT_URL` once they exist.
+- Add a package under `Packages/<Name>` and its products in `project.yml` (`excludeFromProject: true`), then `make generate-project`: it rewrites the workspace, and `ANALYZE_PACKAGES` and Xcode Cloud (which builds the workspace) pick the package up.
 - Reusable code lives in SwiftKit (`https://github.com/aleksgorbenko/SwiftKit`): `SystemKit`, `FuzzyRank`, `UpdaterInterface`, `SparkleUpdater`, `LicenceKit`, `LicenceKitAppStore`, `LicenceKitDirect`, `LicenceKitUI`, `SettingsKit` (Settings tabs, sections, rows, pickers, badges; `LicenceSettingsTabView` lives in `LicenceKitUI`).

@@ -18,6 +18,8 @@
 | No warnings | `make check-warnings XCODEBUILD_LOG=…` | Release gate |
 | Analyzer rules | `make lint-analyze` | Release gate |
 | Lint, prose, spelling, vocabulary | `make lint` | Pre-commit |
+| Dead code (outskirts; code only tests use counts as unused) | `make scan-dead-code` | macOS CI, release gate |
+| Package locks match Xcode Cloud | `make check-packages-resolved` | Release gate |
 | Secret and dependency scans | `make scan-secrets`, `make scan-dependencies` | Every pull request (Linux) |
 | Thread Sanitizer | `make test-unit-tsan` | Pull requests on macOS CI |
 | Memory, CPU, launch profiles | `make profile-memory`, `make profile-cpu`, `make profile-launch` | Manual |
@@ -36,5 +38,5 @@
 
 - Every step takes `DRY_RUN=1`; publish steps take `SKIP_BUILD=1`.
 - Release notes: `release-notes/X.Y.Z.md`.
-- Each `publish-direct` step is its own target (`make publish-lemonsqueezy`); Gumroad runs only with `make publish-gumroad`.
+- Each `publish-direct` step is its own target (`make publish-creem`); Gumroad runs only with `make publish-gumroad`.
 - Homebrew: `make publish-direct` pushes the cask to `<owner>/homebrew-tap` after `check-homebrew`; users install with `brew install --cask <owner>/tap/__SLUG__`.

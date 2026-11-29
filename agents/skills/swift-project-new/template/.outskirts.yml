@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tiny-earth-moon/outskirts/master/outskirts.schema.json
+project: __APP__.xcworkspace
+schemes:
+  - __APP__
+  - __APP__-Direct
+exclude_tests: true
+relative_results: true
+disable_update_check: true
+report_exclude:
+  - "**/Generated/**"

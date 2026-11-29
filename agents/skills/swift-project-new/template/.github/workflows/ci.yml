@@ -89,6 +89,28 @@ jobs:
       - name: make fmt-check
         run: make fmt-check
 
+  dead-code:
+    name: Dead code scan
+    if: vars.MACOS_CI == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Trust package plugins and macros
+        run: sh ci_scripts/ci_post_clone.sh
+
+      - name: Install outskirts
+        run: brew install tiny-earth-moon/tap/outskirts
+
+      - name: make scan-dead-code
+        run: >-
+          make scan-dead-code OUTSKIRTS_FORMAT=github-actions
+          XCODEBUILD_FLAGS="$CI_XCODEBUILD_FLAGS"
+
   test:
     name: Tests
     if: vars.MACOS_CI == 'true' || github.event_name == 'workflow_dispatch'

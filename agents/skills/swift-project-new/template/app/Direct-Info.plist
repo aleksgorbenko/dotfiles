@@ -32,12 +32,10 @@
 	<string>$(INFOPLIST_KEY_LSApplicationCategoryType)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
-	<key>LemonSqueezyCheckoutURL</key>
-	<string>$(LEMON_SQUEEZY_CHECKOUT_URL)</string>
-	<key>LemonSqueezyProductID</key>
-	<string>$(LEMON_SQUEEZY_PRODUCT_ID)</string>
-	<key>LemonSqueezyStoreID</key>
-	<string>$(LEMON_SQUEEZY_STORE_ID)</string>
+	<key>CreemCheckoutURL</key>
+	<string>$(CREEM_CHECKOUT_URL)</string>
+	<key>LicenceServerURL</key>
+	<string>$(LICENCE_SERVER_URL)</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(APP_COPYRIGHT)</string>
 	<key>SUEnableAutomaticChecks</key>

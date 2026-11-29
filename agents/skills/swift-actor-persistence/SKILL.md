@@ -13,6 +13,7 @@ Patterns for building thread-safe data persistence layers using Swift actors. Co
 - Need thread-safe access to shared mutable state
 - Want to eliminate manual synchronization (locks, DispatchQueues)
 - Building offline-first apps with local storage
+- For a SQLite store load the `sqlite` skill; for sync design read `rules/swift/swift-cloud-patterns.md`
 
 ## Core Pattern
 

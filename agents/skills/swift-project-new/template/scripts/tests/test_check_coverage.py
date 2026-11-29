@@ -1,5 +1,7 @@
+import os
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -51,6 +53,15 @@ class SourceCoverageTests(unittest.TestCase):
             entry("Packages/B/Sources/B/b.swift", 3, 6),
         ])
         self.assertEqual(source_coverage(data, ROOT), (4, 10))
+
+
+    def test_matches_a_report_path_reached_through_a_symlink(self):
+        with tempfile.TemporaryDirectory() as folder:
+            real = pathlib.Path(folder).resolve()
+            (real / "repo").mkdir()
+            os.symlink(real / "repo", real / "link")
+            data = report([{"path": str(real / "link" / "a.swift"), "coveredLines": 2, "executableLines": 4}])
+            self.assertEqual(source_coverage(data, str(real / "repo") + "/"), (2, 4))
 
 
 if __name__ == "__main__":

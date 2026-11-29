@@ -23,7 +23,7 @@ fill() {
     -e "s|__TEAM_ID__|$TEAM_ID|g" -e "s|__OWNER__|$OWNER|g" -e "s|__MACOS__|$macos|g" \
     -e "s|__DEVELOPER_ID_CERTIFICATE__|$DEVELOPER_ID_CERTIFICATE|g" \
     -e "s|__RELEASES_OWNER__|$RELEASES_OWNER|g" -e "s|__FEED_HOST__|$FEED_HOST|g" -e "s|__FEED_REPO__|$FEED_REPO|g" \
-    -e "s|__LEMON_SQUEEZY_STORE_ID__|$LEMON_SQUEEZY_STORE_ID|g" -e "s|__BASE_TERRITORY__|$BASE_TERRITORY|g" \
+    -e "s|__BASE_TERRITORY__|$BASE_TERRITORY|g" \
     -e "s|__LOCALE__|$LOCALE|g" -e "s|__CONTACT_EMAIL__|$CONTACT_EMAIL|g" \
     -e "s|__CONTACT_FIRST_NAME__|$CONTACT_FIRST_NAME|g" -e "s|__CONTACT_LAST_NAME__|$CONTACT_LAST_NAME|g" \
     -e "s|__CONTACT_PHONE__|$CONTACT_PHONE|g" -e "s|__YEAR__|$(date +%Y)|g" "$1" > "$2"
@@ -103,14 +103,6 @@ for plan in "$app" "$app-Unit" "$app-UI" "$app-Keychain"; do echo "{}" > "$dir/$
 python3 "$skill/write-test-plans.py" "$dir" "$app" "$demo_variable"
 (cd "$dir" && xcodegen generate --spec project.yml --quiet)
 
-mkdir -p "$dir/$app.xcworkspace"
-{
-  printf '<?xml version="1.0" encoding="UTF-8"?>\n<Workspace\n   version = "1.0">\n'
-  printf '   <FileRef\n      location = "group:%s.xcodeproj">\n   </FileRef>\n' "$app"
-  (cd "$dir" && ls -A) | grep -vxE "\.git|\.DS_Store|$app\.xcodeproj|$app\.xcworkspace|$app|${app}Tests|${app}UITests|build\.noindex" |
-    while read -r entry; do printf '   <FileRef\n      location = "group:%s">\n   </FileRef>\n' "$entry"; done
-  printf '</Workspace>\n'
-} > "$dir/$app.xcworkspace/contents.xcworkspacedata"
 
 scaffold() {
   local repo=$1 target=$2
@@ -125,5 +117,23 @@ scaffold "$STOREFRONTS_DIR" new-product APP="$app" SLUG="$slug"
 scaffold "$BRAND_ASSETS_DIR" new-product PRODUCT="$(cd "$dir" && pwd)" APP="$app" BUNDLE_ID="$bundle"
 scaffold "$SITE_DIR" new-app APP="$app" SLUG="$slug"
 scaffold "$INFRA_GITHUB_DIR" new-repo NAME="$app" DESCRIPTION="$app for macOS"
+
+(
+  cd "$dir"
+  command git init -q -b main
+  scripts/workspace.py write
+  make install-hooks
+  make resolve-packages
+  make check-release
+  command git add -A
+  command git commit -q -m "chore: new $app project"
+)
+
+if (cd "$dir" && command git ls-remote "git@github.com:$RELEASES_OWNER/$app.git" > /dev/null 2>&1); then
+  make -C "$dir" setup-ci
+else
+  echo "todo: make -C $INFRA_GITHUB_DIR plan-repos apply"
+  echo "todo: make -C $dir setup-ci"
+fi
 
 echo "created $dir; open $dir/$app.xcworkspace"

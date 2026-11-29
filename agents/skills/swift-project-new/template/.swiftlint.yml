@@ -76,6 +76,9 @@ line_length:
   ignores_interpolated_strings: true
   ignores_urls: true
 
+file_length:
+  warning: 500
+
 file_name:
   suffix_pattern: "(\\+.*|Protocol)"
 
@@ -85,6 +88,16 @@ analyzer_rules:
   - typesafe_array_init
 
 custom_rules:
+  whole_point_size:
+    name: "Sizes are whole points"
+    regex: "(CGFloat\\s*=\\s*|(width|height|spacing|padding|lineWidth|cornerRadius|radius|size|inset|gap|offset|minWidth|minHeight|maxWidth|maxHeight|x|y):\\s*|\\.(padding|offset)\\(\\s*)\\d+\\.\\d+\\b"
+    message: "Use whole points for sizes and positions; a fraction moves content by a pixel. Disable with a reason only for a justified exception."
+    severity: error
+  colour_from_catalog:
+    name: "Colours come from the asset catalogue"
+    regex: "(Color\\(red:|NSColor\\((srgbRed|red|white|name):|withAlphaComponent\\(|\\.(black|white|gray|blue|green|yellow|red|primary|secondary)\\.opacity\\()"
+    message: "Add a colour set to the design system asset catalogue and use it by name."
+    severity: error
   vocabulary_fake:
     name: "Vocabulary: Fake"
     regex: "[Ff]ixture"

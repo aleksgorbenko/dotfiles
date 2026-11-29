@@ -30,6 +30,15 @@
 | App Store files | `appstore/README.md` |
 | Setup, checks, release steps | `README.md`, `make help` |
 
+## CI
+
+- A push to `main` runs Xcode Cloud, not GitHub Actions: workflow `Test macOS` from `appstore/xcode-cloud.json` runs the `__APP__` test plan.
+- Check Xcode Cloud results with `make status-xcode-cloud`; change the workflow in `appstore/xcode-cloud.json` and apply it with `make setup-xcode-cloud`.
+- GitHub Actions (`.github/workflows/ci.yml`) run only on a pull request to `main` and on manual dispatch.
+- Its macOS jobs (lint, dead-code scan, tests) run only when the repository variable `MACOS_CI` is `true` or on manual dispatch; the secret and dependency scans always run.
+- Xcode Cloud resolves packages with automatic resolution off: commit both `Package.resolved` files and run `make check-packages-resolved` before pushing.
+- Every CI step is a Make target; reproduce a CI failure locally with the same target.
+
 ## Commits
 
 - Conventional Commits with a scope: `feat(settings): …`, `fix(search): …`.
