@@ -23,7 +23,8 @@ CREEM_DIR ?= $(HOME)/src/proj/storefronts/creem
 
 WORKSPACE := __APP__.xcworkspace
 PROJECT := __APP__.xcodeproj
-XCODE_CLOUD_CONTAINER := __APP__.xcodeproj
+XCODE_CLOUD_CONTAINER := __APP__.xcworkspace
+XCODE_CLOUD_ONBOARDING := __APP__.xcodeproj
 SCHEME_APPSTORE := __APP__
 SCHEME_DIRECT := __APP__-Direct
 DESTINATION := platform=macOS,arch=arm64
@@ -67,7 +68,7 @@ SPARKLE_BIN := $(shell ls -d $$HOME/Library/Developer/Xcode/DerivedData/__APP__-
 SWIFT_FORMAT_PATHS := __APP__ __APP__Tests __APP__UITests \
         $(if $(wildcard Packages),$(shell find Packages -mindepth 2 -maxdepth 2 -type d \( -name Sources -o -name Tests \)))
 COMPILER_LOG ?=
-ANALYZE_PACKAGES :=
+ANALYZE_PACKAGES := $(notdir $(patsubst %/Package.swift,%,$(wildcard Packages/*/Package.swift)))
 
 .PHONY: all
 all: build
@@ -81,12 +82,17 @@ help:
 .PHONY: generate-project
 generate-project:
 	xcodegen generate --spec project.yml --quiet
+	scripts/workspace.py write
 
 .PHONY: update-packages
 update-packages:
 	scripts/update-packages.sh "$(SWIFTKIT)"
 	$(MAKE) generate-project
 	command git checkout -- __APP__.xcodeproj/xcshareddata/xcschemes
+	$(MAKE) resolve-packages
+
+.PHONY: resolve-packages
+resolve-packages:
 	xcodebuild -resolvePackageDependencies -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -quiet
 	xcodebuild -resolvePackageDependencies -project $(PROJECT) -scheme $(SCHEME_APPSTORE) -quiet
 
@@ -101,7 +107,7 @@ check-project:
 	cp -R __APP__.xcodeproj/xcshareddata/xcschemes "$$schemes/" || exit 1; \
 	xcodegen generate --spec project.yml --quiet; status=$$?; \
 	rm -rf __APP__.xcodeproj/xcshareddata/xcschemes && cp -R "$$schemes/xcschemes" __APP__.xcodeproj/xcshareddata/ && rm -rf "$$schemes"; \
-	[ $$status -eq 0 ] && command git diff --exit-code --stat -- __APP__.xcodeproj/project.pbxproj
+	[ $$status -eq 0 ] && command git diff --exit-code --stat -- __APP__.xcodeproj/project.pbxproj && scripts/workspace.py check
 
 .PHONY: build
 build:
@@ -252,7 +258,7 @@ unpublish-direct:
 APPSTORE_LOCALE := en-GB
 APPSTORE_LISTING = appstore/metadata/version/$(VERSION)/$(APPSTORE_LOCALE).json
 BLOG_DIR ?= $(HOME)/src/proj/aleksgorbenko.dev
-APPSTORE = APP_NAME=$(APP_NAME) APP_BUNDLE_ID=$(APP_BUNDLE_ID) APP_SLUG=$(APP_SLUG) XCODE_CLOUD_CONTAINER=$(XCODE_CLOUD_CONTAINER) \
+APPSTORE = APP_NAME=$(APP_NAME) APP_BUNDLE_ID=$(APP_BUNDLE_ID) APP_SLUG=$(APP_SLUG) XCODE_CLOUD_CONTAINER=$(XCODE_CLOUD_CONTAINER) XCODE_CLOUD_ONBOARDING=$(XCODE_CLOUD_ONBOARDING) \
 	VERSION=$(VERSION) APP_STORE_APP_ID=$(APP_STORE_APP_ID) LOCALE=$(APPSTORE_LOCALE) \
 	ARCHIVE=$(ARCHIVE_APPSTORE) PKG=$(PKG_APPSTORE) DRY_RUN=$(DRY_RUN) scripts/publish-appstore.sh
 
@@ -311,6 +317,10 @@ generate-appstore:
 .PHONY: create-appstore
 create-appstore:
 	$(APPSTORE) $@
+
+.PHONY: setup-ci
+setup-ci:
+	scripts/setup-ci.sh
 
 .PHONY: setup-xcode-cloud
 setup-xcode-cloud:

@@ -12,7 +12,7 @@ def source_coverage(report, root):
     best = {}
     for target in report["targets"]:
         for source in target["files"]:
-            path = source["path"]
+            path = str(pathlib.Path(source["path"]).resolve())
             if not path.startswith(root):
                 continue
             relative = path[len(root):]

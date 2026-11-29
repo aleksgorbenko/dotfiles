@@ -118,7 +118,7 @@ create_appstore() {
   else
     printf '\nNext: in Xcode choose Integrate > Create Workflow to connect %s to Xcode Cloud, commit the manifest it writes, then run make setup-xcode-cloud.\n\n' "$APP_NAME"
   fi
-  printf 'open -a %q %q\n' "$xcode" "$PWD/$XCODE_CLOUD_CONTAINER"
+  printf 'open -a %q %q\n' "$xcode" "$PWD/$XCODE_CLOUD_ONBOARDING"
 }
 
 setup_xcode_cloud() {
