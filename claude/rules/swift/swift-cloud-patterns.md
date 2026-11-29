@@ -4,82 +4,76 @@ paths:
   - "**/Package.swift"
   - "**/*.md"
 ---
-# Swift Cloud and Storage Patterns
+# Swift Cloud Design Patterns
 
-> Propose only patterns from this file for local storage and iCloud sync; anything else needs a cited Apple or SQLite source first.
+> Propose a storage or sync design only from the patterns in this file; anything else needs a cited Apple or industry source first.
+> Load the `sqlite` skill for SQLite schema, blob, trigger and transaction details.
 
 ## Choose the store
 
-| Data | Use |
+| Data | Store |
 |---|---|
-| Preferences, feature flags, under 1 MB and 1024 keys | `NSUbiquitousKeyValueStore`; never secrets (unencrypted) |
-| Secrets | Keychain (data protection, synchronizable when shared) |
-| User documents the user sees as files | iCloud Documents with `NSFileCoordinator` / `NSFilePresenter` |
-| Records, Core Data or SwiftData, default sync timing is fine | `NSPersistentCloudKitContainer` / SwiftData `cloudKitDatabase` |
-| Records in your own SQLite (GRDB) with your own schema | `CKSyncEngine`, private (and shared) database only |
-| Public data for all users | `CKDatabase` operations; never `CKSyncEngine` |
+| Preferences under 1 MB and 1024 keys | `NSUbiquitousKeyValueStore` |
+| Secrets | Keychain, synchronizable when shared across devices |
+| Documents the user sees as files | iCloud Documents with `NSFileCoordinator` |
+| Records, default sync timing is fine | SwiftData `cloudKitDatabase` / `NSPersistentCloudKitContainer` |
+| Records in an own SQLite schema | SQLite plus `CKSyncEngine` |
+| Public data for every user | CloudKit public database operations |
 
-## Binary data
+## Data management
 
-- Store a binary value over 100 KB as a file in Application Support; the row keeps only its file name, byte size and hash.
-- Keep binary values under 100 KB in a `BLOB` column of their own table keyed by the parent ID; never inside a JSON or `TEXT` column.
-- Never base64-encode bytes into a database column or a record field.
-- Sync any value over a few kilobytes as a `CKAsset`; store the file name in its own field, since CloudKit keeps only the bytes.
-- Move a fetched `CKAsset` file out of its staging folder into the app's folder at once; the system clears staging.
-- Remove an asset by setting its field to nil and saving; never delete it from the server directly.
-- Fetch records with `desiredKeys` that skip assets the screen does not need.
+| Pattern | Problem | Use when | Apple building block |
+|---|---|---|---|
+| Single Source of Truth (local-first) | UI waits on the network, offline breaks | Always, for user data | Local store is truth; UI observes it; sync runs behind it |
+| Claim Check | Large bytes overload records and rows | Any payload over a few KB | File on disk plus reference row; `CKAsset` in the record |
+| Materialised View | Queries need a shape the source lacks | Search, thumbnails, counts | Local derived index rebuilt from the source; never synced |
+| Partitioning | One failure or share scope covers everything | Data sets with separate lifecycles or sharing | One CloudKit custom zone per data set; `CKShare` per zone |
+| Change Log (CDC) | Other processes miss writes | App extensions, widgets, sync | Core Data persistent history, SwiftData history, SQLite outbox table |
+| Parallel Change (expand-contract) | Old app versions break on schema change | Every schema change | Additive CloudKit schema; new fields optional; never rename or remove |
+| External Configuration Store | Settings shipped in the binary | Cross-device preferences | `NSUbiquitousKeyValueStore` |
 
-## Local change tracking
+## Sync and messaging
 
-- Write each changed row and its pending-sync entry in one SQLite transaction (transactional outbox); never queue the sync in memory after the commit.
-- Record pending changes with SQLite triggers or in the same write transaction; SQLite has no change feed beyond in-process hooks (GRDB `TransactionObserver`, `DatabaseRegionObservation`).
-- Use observation only to wake the sync engine; the outbox table is the source of truth.
-- Skip outbox writes for rows applied from the server (a flag the triggers check, like SQLiteData's `SyncEngine.isSynchronizing`).
+| Pattern | Problem | Use when | Apple building block |
+|---|---|---|---|
+| Transactional Outbox | Crash between local write and send loses the change | Every synced write | Outbox row in the same transaction; delete after confirmed send |
+| Delta Sync (change token) | Full refetch wastes time and battery | Every fetch | `CKServerChangeToken`, `CKSyncEngine` state, history token |
+| Push-to-Pull | Polling drains battery and lags | Remote changes | `CKDatabaseSubscription` silent push as a hint; then fetch changes |
+| Idempotent Consumer | Retries and replays apply twice | Every receive and resend | Upsert by stable record name; same input, same result |
+| Optimistic Concurrency | Concurrent writers overwrite each other | Every record save | `recordChangeTag`; `serverRecordChanged` returns the server copy |
+| Per-field Last Writer Wins | Whole-record overwrite drops edits | Records edited on several devices | Per-field modification time merged into the server record |
+| CRDT | Concurrent edits inside one text or list | Collaborative text | Automerge or Yjs document stored as a `CKAsset` |
+| Tombstone | Deletes reappear from other devices | Every delete | Delete sent through the outbox; `CKSyncEngine` deletion |
+| Queue-Based Load Levelling | Bursts of writes flood the server | Bulk import, first sync | `CKSyncEngine` scheduler and batches |
+| Anti-Corruption Layer | `CKRecord` leaks into domain code | Every sync boundary | One mapper between `CKRecord` and the domain value |
 
-## CKSyncEngine
+## Reliability
 
-- Create the engine at launch with the last saved `stateSerialization`, whatever the account state.
-- Save `stateSerialization` on every `.stateUpdate` in the same transaction as the fetched or sent changes it belongs to.
-- Hand outbox entries to `state.add(pendingRecordZoneChanges:)` at launch and after each commit; the engine de-duplicates and schedules.
-- Build batches with `RecordZoneChangeBatch(pendingChanges:recordProvider:)`, only within `context.options.scope`; drop pending IDs whose row no longer exists.
-- On `.sentRecordZoneChanges`, in one transaction: save each saved record's system fields, delete the matching outbox entries, save the state.
-- Delete only outbox entries queued at or before the batch; a newer entry for the same row stays for the next send.
-- Keep each row's last server record (`encodeSystemFields`) and build the next upload from it; never send a fresh `CKRecord` for a known row.
-- Trust the scheduler (`automaticallySync` on); call `fetchChanges` / `sendChanges` only for an explicit user action or a test.
-- Use one engine per database (private, shared), each with its own saved state.
-- Use one custom zone per data set in the private database.
-- Use a globally unique `TEXT` UUID primary key as the record name: ASCII, under 255 characters, no leading underscore; never an integer row ID.
+| Pattern | Problem | Use when | Apple building block |
+|---|---|---|---|
+| Retry with Backoff | Transient network and server errors | Network, rate limit, zone busy | `CKSyncEngine` retries; else honour `CKError.retryAfterSeconds` |
+| Circuit Breaker | Repeating a call that cannot succeed | `quotaExceeded`, account unavailable | Stop sending, keep the outbox, resume on account or user action |
+| Bulkhead | Sync failure blocks the app | Always | Local writes never wait on sync; one engine per database |
+| Throttling | Server rejects bursts | All CloudKit traffic | Engine scheduling; `requestRateLimited` honoured |
+| Health Monitoring | User cannot tell sync is stuck | Any synced app | `CKContainer.accountStatus`, `.CKAccountChanged`, visible sync state |
+| Compensating Action | Account change leaves wrong data | Sign out, account switch, zone deleted | Delete local synced data and state; ask before deleting on `userDeletedZone` |
+| Scheduler Agent Supervisor | Work dies with the app | Long sync or cleanup | `BGTaskScheduler`, `NSBackgroundActivityScheduler` |
 
-## Conflicts and errors
+## Security
 
-- On `serverRecordChanged`, merge local changes into the server record from the error and save that; never retry the client or ancestor copy.
-- Merge field by field with a per-field modification time (last edit wins per field); never whole-record overwrite.
-- Deduplicate by content in the merge step; never rely on a `UNIQUE` constraint in a synced table.
-- On `zoneNotFound`, queue a zone save and re-queue the record; with `CKErrorUserDidResetEncryptedDataKey`, recreate the zone and re-upload everything.
-- On `unknownItem`, clear the stored system fields and re-upload, or delete locally when the user deleted it elsewhere.
-- On `userDeletedZone`, ask the user before deleting local data.
-- On `quotaExceeded`, stop sending and tell the user; keep the outbox.
-- Leave network, rate-limit, zone-busy and account-unavailable errors to the engine; it retries and honours retry-after.
-- Split a batch that fails with `limitExceeded`; keep batches at or under 250 records.
+| Pattern | Problem | Use when | Apple building block |
+|---|---|---|---|
+| Federated Identity | Own accounts and passwords | Any per-user cloud data | iCloud account; Sign in with Apple |
+| Valet Key | Sharing needs scoped access | Sharing with other users | `CKShare` with participant permissions |
+| Quarantine | Bad remote data corrupts the store | Every receive | Validate type, size and schema version before merge |
+| Client-side Encryption | Server sees user content | Every user-content field | `encryptedValues`; Keychain; data protection classes |
 
-## Accounts
+## Antipatterns
 
-- `.signIn`: keep local data and queue every row and the zone for upload.
-- `.signOut` and `.switchAccounts`: delete synced local data and the saved state; never upload one account's data to another.
-
-## Privacy
-
-- Put every user-content field in `encryptedValues`; assets are encrypted already, references are not.
-- Never query or sort on an encrypted field; filter locally.
-- Decide encryption before a field first ships; an existing plain field cannot become encrypted.
-
-## Schema
-
-- Treat the production CloudKit schema as additive: add record types and fields, never remove or rename.
-- Add local columns as nullable or with a default; older app versions write records without them.
-- Promote the development schema to production before shipping code that writes a new field.
-
-## Testing
-
-- Test sync with two engines on two local stores, `automaticallySync` off, calling `sendChanges` / `fetchChanges` explicitly.
-- Test push delivery on a real Mac; the Simulator does not receive remote notifications.
+- Bytes inline in a synced record or database row instead of Claim Check.
+- In-memory sync queue instead of Transactional Outbox.
+- Polling the server instead of Push-to-Pull.
+- Whole-record overwrite instead of Per-field Last Writer Wins.
+- Fresh `CKRecord` for a known row instead of Optimistic Concurrency.
+- `UNIQUE` constraint or integer ID in a synced table instead of a UUID record name.
+- Own auth server instead of Federated Identity.
