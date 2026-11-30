@@ -12,6 +12,7 @@ paths:
 - SwiftFormat for auto-formatting, SwiftLint for style enforcement
 - `swift-format` is bundled with Xcode 16+ as an alternative
 - Put each argument on its own line when a call wraps (`lineBreakBeforeEachArgument` in swift-format, `multiline_arguments` in SwiftLint)
+- Put every `if`, `else` and `guard` body on its own lines, however short; never `if a { b } else { c }` on one line (`no_single_line_conditional` in SwiftLint)
 
 ## Immutability
 
