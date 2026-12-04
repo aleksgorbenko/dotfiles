@@ -9,6 +9,12 @@ public struct __APP__CLI: ParsableCommand {
 
     public init() {}
 
+    public static func main(version: String) {
+        Self.$version.withValue(version) {
+            Self.main()
+        }
+    }
+
     public func run() throws {
         throw CleanExit.helpRequest(self)
     }
