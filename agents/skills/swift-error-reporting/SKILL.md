@@ -1,6 +1,6 @@
 ---
 name: swift-error-reporting
-description: Decide which failures a macOS app sends to Sentry, at what severity, with which tags, and keep the app's error list in docs/errors.md. Use when writing a catch block, a throwing function, a new error enum or case, a fallback path, a data reader for another app's files, or when the user asks "should this alert", "send this to Sentry", "add error reporting", "which errors do we report", "update the error list". Not for crash reporter set-up (AlertingKitSentry is done) or for logging only (use os.Logger).
+description: Decide which failures a macOS app sends to Sentry (errors only), with which tags, and keep the app's error list in docs/errors.md. Use when writing a catch block, a throwing function, a new error enum or case, a fallback path, a data reader for another app's files, or when the user asks "should this alert", "send this to Sentry", "add error reporting", "which errors do we report", "update the error list". Not for crash reporter set-up (AlertingKitSentry is done) or for logging only (use os.Logger).
 ---
 
 # Error reporting
@@ -12,15 +12,18 @@ description: Decide which failures a macOS app sends to Sentry, at what severity
 
 ## Classes
 
-| Class | Examples | Send | Severity |
-|---|---|---|---|
-| Crash | uncaught exception, `fatalError`, trap, signal | SDK sends it; never capture it again | fatal |
-| Broken invariant | `@unknown default` hit, own stored data fails to decode, own database write or migration fails, own file write fails, Keychain `OSStatus` other than not-found or user-cancel, StoreKit verification or unknown result, server reply our code cannot parse | yes | `error` |
-| Recovered fault | corrupt database rebuilt, fallback directory used, unverified entitlement skipped, retry succeeded after a non-network failure | yes | `warning` |
-| Other app changed | browser database schema or JSON format no longer parses, AppleScript reply no longer parses, expected file layout missing in a folder the user picked | yes | `warning` |
-| User or environment | user cancelled, permission not granted or denied (TCC, Automation, Full Disk, Keychain prompt), offline, timeout, DNS, TLS from captive portal, target app not running, file the user deleted, wrong licence key, 4xx, 429 | no | log only |
-| Third-party server | 5xx from a service we do not run | no; send only once the same failure repeats on every try for a whole run | `warning` |
-| Hang, watchdog kill | main thread blocked, out-of-memory kill | SDK options, not code; keep hang tracking off until MetricKit hang reports replace it | fatal |
+- Sentry gets errors only; there are no warnings.
+
+| Class | Examples | Send |
+|---|---|---|
+| Crash | uncaught exception, `fatalError`, trap, signal | the SDK sends it; never capture it again |
+| Broken invariant | `@unknown default` hit, own stored data fails to decode, own database write or migration fails, own file write fails, Keychain `OSStatus` other than not-found or user-cancel, StoreKit verification or unknown result, server reply our code cannot parse, a service the app needs did not start | yes, as an error |
+| Recovered fault | corrupt database rebuilt, fallback directory used, unverified entitlement skipped | no, log only |
+| Other app changed | browser database or JSON format no longer parses, AppleScript reply no longer parses | no, log only |
+| User or environment | user cancelled, permission not granted or denied, offline, timeout, target app not running, file the user deleted, wrong licence key, 4xx, 429, third-party 5xx | no, log only |
+| Hang, watchdog kill | main thread blocked, out-of-memory kill | SDK options, not code; keep hang tracking off until MetricKit hang reports replace it |
+
+- Mark the channel when a failure exists in one channel only (Direct or App Store) in `docs/errors.md`.
 
 ## Where to send
 
@@ -32,7 +35,7 @@ description: Decide which failures a macOS app sends to Sentry, at what severity
 
 ## Error types
 
-- Every error enum the app owns gets `func alertSeverity() -> AlertSeverity?` with an exhaustive `switch`, no `default`: a new case cannot compile until someone decides; `nil` means not sent.
+- Every error enum the app owns gets `func isUnexpected() -> Bool` with an exhaustive `switch`, no `default`: a new case cannot compile until someone decides; `true` means sent.
 - Associated values are low-cardinality: case names, codes, browser, operation; never paths, URLs, titles, keys, emails or free text.
 - One case per cause: Sentry groups Swift errors by type and case, so a catch-all `failed(String)` hides different bugs in one issue.
 - Wrap foreign errors (`NSError`, `SQLite`, `OSStatus`) in an app case that carries the domain and code as values.
@@ -55,13 +58,13 @@ description: Decide which failures a macOS app sends to Sentry, at what severity
 
 ## Tests
 
-- Each error enum: `alertSeverity()` for every case, parameterised.
+- Each error enum: `isUnexpected()` for every case, parameterised.
 - Each decorator: an unexpected error is sent once with operation and tags, then rethrown; an expected error is rethrown and not sent; a fake `AlertSending` records the calls.
 - Never assert on logs.
 
 ## Error list
 
-- Every app keeps `docs/errors.md`: one table per error type with case, cause, what the user sees, sent or not, severity, where it is thrown.
+- Every app keeps `docs/errors.md`: one table per error type with case, cause, what the user sees, sent or not, where it is thrown.
 - Add or change a row in the same change that adds or changes a case or a `catch`.
 - Untyped failures (`fatalError`, logged-only catches) get rows too, under "Other failures".
 - Read `docs/errors.md` first when debugging a Sentry issue or a user report.
