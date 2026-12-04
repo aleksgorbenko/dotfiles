@@ -5,7 +5,7 @@ public struct __APP__CLI: ParsableCommand {
         CommandConfiguration(commandName: "__SLUG__", version: Self.version)
     }
 
-    @TaskLocal public static var version = ""
+    @TaskLocal internal static var version = ""
 
     public init() {}
 
