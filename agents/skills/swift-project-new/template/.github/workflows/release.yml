@@ -24,7 +24,9 @@ jobs:
       - name: Require Swift 6.4
         run: |
           xcodebuild -version
-          swift --version 2>&1 | tee /dev/stderr | grep -q "Swift version 6\.4"
+          swift_version="$(swift --version 2>&1)"
+          echo "$swift_version"
+          grep -q "Swift version 6\.4" <<<"$swift_version"
 
       - name: Install asc
         run: brew install asc

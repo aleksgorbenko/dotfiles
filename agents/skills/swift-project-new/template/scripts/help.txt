@@ -7,16 +7,16 @@ build-appstore   - Release-AppStore build
 build-direct     - Release-Direct build
 run              - Debug build + launch (appstore scheme)
 run-direct       - Debug build + launch (direct scheme)
-run-demo         - Debug build + launch with demo data (<APP>_DEMO=1)
-demo-app-path    - Print the Debug app path for brand-assets-kit captures
+run-demo         - Debug build + launch with demo data from marketing/demo (__DEMO_VARIABLE__=1); also the __APP__-Demo scheme
+demo-app-path    - Print the Debug app path (__DEMO_VARIABLE___OPEN=<view> opens one view) for brand-assets-kit captures
 install-direct   - Build, install to /Applications, relaunch (Direct) - for Shortcuts/App Intents testing
 install-appstore - Build, install to /Applications, relaunch (AppStore) - for Shortcuts/App Intents testing
 test              - Full test plan (unit + integration)
 test-unit         - Unit tests only (skip integration-tagged suite)
 test-coverage     - Full test plan with coverage, fail below COVERAGE_MIN%
 test-unit-tsan    - Unit tests under Thread Sanitizer, fail on any race
-test-keychain     - Data protection Keychain tests (__APP__-Keychain plan; needs this Mac's development profile, not run in CI)
 test-ui           - UI tests including accessibility audit (__APP__-UI plan; not run in CI) (TESTS=__APP__UITests/__APP__UITests/testName for one)
+test-ui-direct    - Direct-only UI tests (__APP__-Direct-UI plan; not run in CI)
 test-until-failure - Repeat tests until one fails, to hunt flaky ones (TESTS=<target/suite>, ITERATIONS=100)
 profile-memory    - Optimised Direct build under Instruments (Leaks) while you use it: peak/final memory, leaks, top classes, growth, .trace, .memgraph (PROFILE_SECONDS=60, PROFILE_TOP=20, PROFILE_STACKS=1 names allocations by function)
 profile-cpu       - Optimised Direct build under Time Profiler while you use it: top functions by self and total CPU, .trace (PROFILE_SECONDS=60, PROFILE_TOP=20)
@@ -47,10 +47,11 @@ check-homebrew     - Homebrew style, audit, livecheck, install and uninstall of 
 publish-tag        - vX.Y.Z tag on this commit, pushed
 publish-gumroad    - DMG and release notes on Gumroad, not part of publish-direct (GUMROAD_SLUG=)
 unpublish-direct   - rollback: tag, blog, Gumroad, GitHub Release (VERSION=, DRY_RUN=1, GUMROAD_SLUG=)
-archive-appstore   - Release-AppStore archive (build.noindex/appstore, APPSTORE_BUILD=<n>, XCODE_AUTH= on CI)
+archive-appstore   - archive of APPSTORE_CONFIGURATION, default Release-AppStore, Release-TestFlight for *-testflight (build.noindex/appstore/<configuration>, APPSTORE_BUILD=<n>, XCODE_AUTH= on CI)
 export-appstore    - Export the archive to __APP__.pkg for App Store Connect
 package-appstore   - check-release, archive + export + verify; build number from App Store Connect unless APPSTORE_BUILD=
-verify-appstore    - codesign check on the archived app, entitlements match the source
+verify-appstore    - codesign check on the archived app, Environment matches the configuration, entitlements match the source
+upload-sentry-symbols - upload the dSYMs of ARCHIVE to Sentry; every publish-* target calls it
 preflight-appstore - checks before any App Store / TestFlight step
 status-distribution - every channel for VERSION: App Store, GitHub release, download link, appcast, website links, Creem, Homebrew, tag
 validate-appstore  - asc submission readiness report for VERSION; blocks while a version is in review
@@ -73,6 +74,7 @@ publish-testflight - package, upload, What to Test, add to 'Public Beta' (DRY_RU
 submit-testflight  - submit the build for Beta App Review (DRY_RUN=1)
 bump               - make bump NEW_VERSION=x.y.z (also increments the build number)
 unregister         - Forget every __APP__ copy outside /Applications (DerivedData, archives, DMGs, Trash) so Shortcuts and permissions use the installed app (DRY_RUN=1)
+restart-storekit   - Restart the StoreKit agents when local StoreKit testing hangs or a payment sheet shows no buttons
 uninstall          - Quit __APP__, delete the /Applications copy (any build, including TestFlight), unregister stale copies; PURGE=1 also deletes its data, preferences and every privacy permission (tccutil reset All)
 clean             - xcodebuild clean
 clean-all         - quit app, unregister + delete /Applications copy and all DerivedData, reset Shortcuts daemons
@@ -89,5 +91,6 @@ scan-secrets      - gitleaks over the full git history
 scan-staged-secrets - gitleaks over staged changes (pre-commit)
 scan-dependencies - OSV-Scanner over every Package.resolved
 scan-dead-code    - outskirts: fails on any code unused outside tests
+scan-duplicates   - PMD CPD: fails on any repeated Swift block of CPD_MINIMUM_TOKENS (50) tokens
 install-hooks     - Install lefthook git hooks
 generate-licences - Third-party licence acknowledgements (build.noindex/licences), fail on a missing licence

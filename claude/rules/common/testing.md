@@ -31,6 +31,7 @@ MANDATORY workflow:
 - Never exclude source files from coverage to reach the floor; add tests instead
 - Test logic through protocol fakes; test a live system adapter only in an app-hosted integration test against a local system store (data protection Keychain), never against a production service, payment flow or network API
 - For UI/UX changes, exercise the change in a real running instance before merge — golden path plus at least one edge case
+- Launch the app yourself with `make run` after every app change; never ask the user to build, launch or rebuild it
 - Run lint, format, test and build through the project's Makefile targets, never the underlying tool directly
 - Treat a linter or test run that reports no findings as unverified until it shows a non-zero count of files or tests checked
 - Run every test target through the build system that builds the shipped app, not only the package-level runner

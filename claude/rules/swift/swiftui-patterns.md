@@ -11,6 +11,8 @@ paths:
 
 - Model: data + domain logic, unaware of View.
 - View: dumb, renders state, forwards events, never reached into by VM.
+- View calls only view-model intents and given closures; never services or system APIs.
+- View gets finished values; resolve system data at the composition root.
 - ViewModel: owns observable view state, translates Model → display, handles intent.
 - ViewModel imports no UI framework (`Observation`/`Foundation` only) — no `import SwiftUI`/`AppKit`.
 

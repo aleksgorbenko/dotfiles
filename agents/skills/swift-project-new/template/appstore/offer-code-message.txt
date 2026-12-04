@@ -1,0 +1,8 @@
+Here's your free __APP__ code: {{CODE}}
+
+1. Install __APP__ from the Mac App Store: https://apps.apple.com/app/__SLUG__/id<APP_STORE_APP_ID>
+2. Click this link to redeem your code: https://apps.apple.com/redeem?ctx=offercodes&id=<APP_STORE_APP_ID>&code={{CODE}}
+3. Sign in with your Apple Account if asked, then click Redeem.
+4. Open __APP__. It's fully activated.
+
+The code works once and expires on <EXPIRY DATE>.

@@ -46,7 +46,10 @@ APP_DIRECT := $(EXPORT_DIRECT)/$(APP_NAME).app
 VERSION := $(call xcconfig,MARKETING_VERSION)
 DMG_DIRECT := $(RELEASE_DIR)/$(APP_NAME)-$(VERSION).dmg
 NOTARY_PROFILE := notary
-APPSTORE_DIR := build.noindex/appstore
+APPSTORE_CONFIGURATION ?= $(if $(filter %-testflight,$(MAKECMDGOALS)),Release-TestFlight,Release-AppStore)
+APPSTORE_DIR = build.noindex/appstore/$(APPSTORE_CONFIGURATION)
+SENTRY_ORG := __SENTRY_ORG__
+SENTRY_PROJECT := __SLUG__
 COVERAGE_RESULT := build.noindex/coverage.xcresult
 COVERAGE_MIN := 80
 ITERATIONS ?= 100
@@ -58,14 +61,14 @@ LAUNCH_BUDGET_MS ?= 500
 STATUS_BUILDS ?= 5
 TESTS ?=
 STRINGS_CATALOG := __APP__/Localizable.xcstrings
-ARCHIVE_APPSTORE := $(APPSTORE_DIR)/$(APP_NAME).xcarchive
-EXPORT_APPSTORE := $(APPSTORE_DIR)/export
-EXPORT_OPTIONS_APPSTORE := $(APPSTORE_DIR)/ExportOptions.plist
-PKG_APPSTORE := $(EXPORT_APPSTORE)/$(APP_NAME).pkg
+ARCHIVE_APPSTORE = $(APPSTORE_DIR)/$(APP_NAME).xcarchive
+EXPORT_APPSTORE = $(APPSTORE_DIR)/export
+EXPORT_OPTIONS_APPSTORE = $(APPSTORE_DIR)/ExportOptions.plist
+PKG_APPSTORE = $(EXPORT_APPSTORE)/$(APP_NAME).pkg
 XCODE_AUTH ?=
 SPARKLE_BIN := $(shell ls -d $$HOME/Library/Developer/Xcode/DerivedData/__APP__-*/SourcePackages/artifacts/sparkle/Sparkle/bin 2>/dev/null | head -1)
 
-SWIFT_FORMAT_PATHS := __APP__ __APP__Tests __APP__UITests \
+SWIFT_FORMAT_PATHS := __APP__ __APP__Tests __APP__UITests __APP__DirectUITests UITestSupport __APP__CLITool \
         $(if $(wildcard Packages),$(shell find Packages -mindepth 2 -maxdepth 2 -type d \( -name Sources -o -name Tests \)))
 COMPILER_LOG ?=
 ANALYZE_PACKAGES := $(notdir $(patsubst %/Package.swift,%,$(wildcard Packages/*/Package.swift)))
@@ -124,18 +127,18 @@ build-direct:
 # --- Debug runs ---
 
 .PHONY: run
-run: build quit-built-app
+run: build quit-built-app unregister
 	open -a "$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration Debug -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILT_PRODUCTS_DIR /{print $$2; exit}')/$(APP_NAME).app"
 
 .PHONY: run-direct
-run-direct: quit-built-app
+run-direct: quit-built-app unregister
 	xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_DIRECT) -configuration Debug -destination '$(DESTINATION)' -allowProvisioningUpdates $(XCODEBUILD_FLAGS) build
 	open -a "$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_DIRECT) -configuration Debug -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILT_PRODUCTS_DIR /{print $$2; exit}')/$(APP_NAME)-Direct.app"
 
 # --- Install to /Applications (Shortcuts/App Intents need a real install,
 
 .PHONY: run-demo
-run-demo: build quit-built-app
+run-demo: build quit-built-app unregister
 	$(DEMO_VARIABLE)=1 "$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration Debug -showBuildSettings 2>/dev/null | awk -F'= ' '/ BUILT_PRODUCTS_DIR /{print $$2; exit}')/$(APP_NAME).app/Contents/MacOS/$(APP_NAME)"
 
 .PHONY: demo-app-path
@@ -229,10 +232,17 @@ preflight-direct:
 
 PUBLISH_DIRECT_STEPS := publish-github-release publish-appcast publish-blog publish-creem publish-homebrew publish-tag
 
+.PHONY: upload-sentry-symbols
+upload-sentry-symbols:
+	OP_SERVICE_ACCOUNT_TOKEN="$$(security find-generic-password -s op-service-account-agents -w)" \
+		SENTRY_FORCE_ENV_TOKEN=1 SENTRY_ORG=$(SENTRY_ORG) SENTRY_PROJECT=$(SENTRY_PROJECT) \
+		op run --env-file=.env.op -- sentry debug-files upload --type dsym $(ARCHIVE)/dSYMs
+
 .PHONY: publish-direct
 publish-direct:
 	$(PUBLISH) preflight
 	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-direct; fi
+	$(MAKE) upload-sentry-symbols ARCHIVE=$(ARCHIVE_DIRECT)
 	$(PUBLISH) verify-artifacts
 	set -e; for step in $(PUBLISH_DIRECT_STEPS); do $(PUBLISH) $$step; done
 
@@ -266,7 +276,7 @@ APPSTORE = APP_NAME=$(APP_NAME) APP_BUNDLE_ID=$(APP_BUNDLE_ID) APP_SLUG=$(APP_SL
 archive-appstore:
 	@test -n "$(APPSTORE_BUILD)" || { echo "usage: make archive-appstore APPSTORE_BUILD=<n>"; exit 1; }
 	rm -rf $(ARCHIVE_APPSTORE)
-	xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration Release-AppStore \
+	xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration $(APPSTORE_CONFIGURATION) \
 		-destination 'generic/platform=macOS' -archivePath $(ARCHIVE_APPSTORE) -skipPackagePluginValidation -allowProvisioningUpdates $(XCODE_AUTH) \
 		CURRENT_PROJECT_VERSION=$(APPSTORE_BUILD) archive
 
@@ -285,6 +295,9 @@ package-appstore: check-release
 .PHONY: verify-appstore
 verify-appstore:
 	codesign --verify --deep --strict --verbose=2 $(ARCHIVE_APPSTORE)/Products/Applications/$(APP_NAME).app
+	expected="$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration $(APPSTORE_CONFIGURATION) -showBuildSettings 2>/dev/null | awk -F' = ' '/ ENVIRONMENT = /{print $$2; exit}')"; \
+		actual="$$(plutil -extract Environment raw $(ARCHIVE_APPSTORE)/Products/Applications/$(APP_NAME).app/Contents/Info.plist)"; \
+		[ -n "$$expected" ] && [ "$$expected" = "$$actual" ] || { echo "error: archive environment $$actual, $(APPSTORE_CONFIGURATION) needs $$expected"; exit 1; }
 	python3 scripts/check_entitlements.py $(ARCHIVE_APPSTORE)/Products/Applications/$(APP_NAME).app __APP__/__APP__.entitlements
 
 .PHONY: preflight-appstore
@@ -355,6 +368,7 @@ publish-appstore:
 	$(APPSTORE) preflight
 	$(APPSTORE) setup-appstore
 	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-appstore; fi
+	$(MAKE) upload-sentry-symbols ARCHIVE=$(ARCHIVE_APPSTORE)
 	$(APPSTORE) publish-appstore
 
 .PHONY: submit-appstore
@@ -370,7 +384,8 @@ setup-testflight:
 .PHONY: publish-testflight
 publish-testflight:
 	$(APPSTORE) preflight
-	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-appstore; fi
+	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-appstore APPSTORE_CONFIGURATION=$(APPSTORE_CONFIGURATION); fi
+	$(MAKE) upload-sentry-symbols ARCHIVE=$(ARCHIVE_APPSTORE)
 	$(APPSTORE) publish-testflight
 
 .PHONY: submit-testflight
@@ -384,6 +399,11 @@ submit-testflight:
 test: check-test-plan quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
 
+.PHONY: restart-storekit
+restart-storekit:
+	-pkill -KILL -x storekitagent
+	-pkill -KILL -x StoreKitUIServiceMac
+
 .PHONY: quit-built-app
 quit-built-app:
 	@APP_NAME=$(APP_NAME) scripts/quit-built-app.sh
@@ -392,7 +412,7 @@ quit-built-app:
 test-unit: check-test-plan quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' -testPlan __APP__-Unit -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
 
-.PHONY: test-coverage test-keychain
+.PHONY: test-coverage
 test-coverage: check-test-plan quit-built-app
 	WORKSPACE=$(WORKSPACE) SCHEME=$(SCHEME_APPSTORE) DESTINATION='$(DESTINATION)' XCODEBUILD_FLAGS='-derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS)' \
 		XCODEBUILD_LOG=$(XCODEBUILD_LOG) RESULT=$(COVERAGE_RESULT) COVERAGE_MIN=$(COVERAGE_MIN) scripts/test-coverage.sh
@@ -402,15 +422,15 @@ test-unit-tsan: check-test-plan quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) TEST_RUNNER_TSAN_OPTIONS=halt_on_error=1 xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' \
 		-testPlan __APP__-Unit -enableThreadSanitizer YES -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
 
-.PHONY: test-keychain
-test-keychain: check-test-plan quit-built-app
-	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' \
-		-testPlan __APP__-Keychain -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
-
 .PHONY: test-ui
 test-ui: quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' \
 		-testPlan __APP__-UI $(if $(TESTS),-only-testing:$(TESTS)) -derivedDataPath $(UI_TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
+
+.PHONY: test-ui-direct
+test-ui-direct: quit-built-app
+	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_DIRECT) -destination '$(DESTINATION)' \
+		-testPlan __APP__-Direct-UI -allowProvisioningUpdates $(if $(TESTS),-only-testing:$(TESTS)) -derivedDataPath $(UI_TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
 
 .PHONY: test-until-failure
 test-until-failure: check-test-plan quit-built-app
@@ -424,7 +444,7 @@ check-release:
 	python3 scripts/check_warnings.py build.noindex/xcodebuild.log
 
 .PHONY: check-release-gates
-check-release-gates: check-project check-packages-resolved lint lint-workflows audit-images lint-analyze-full fmt-check test-scripts scan-secrets scan-dependencies scan-dead-code test-coverage test-keychain
+check-release-gates: check-project check-packages-resolved lint lint-workflows audit-images lint-analyze-full fmt-check test-scripts scan-secrets scan-dependencies scan-dead-code scan-duplicates test-coverage
 
 .PHONY: check-warnings
 check-warnings:
@@ -558,6 +578,15 @@ scan-dependencies:
 	osv-scanner scan source -r .
 
 OUTSKIRTS_FORMAT ?= xcode
+
+CPD_MINIMUM_TOKENS ?= 50
+CPD_FILE_LIST := build.noindex/cpd-files.txt
+
+.PHONY: scan-duplicates
+scan-duplicates:
+	mkdir -p build.noindex
+	command git ls-files '*.swift' ':!:**/Package.swift' > $(CPD_FILE_LIST)
+	pmd cpd --language swift --minimum-tokens $(CPD_MINIMUM_TOKENS) --file-list $(CPD_FILE_LIST) --format text
 
 .PHONY: scan-dead-code
 scan-dead-code:

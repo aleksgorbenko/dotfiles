@@ -18,16 +18,19 @@ description: Create a new macOS app from an XcodeGen project.yml template with t
 
 | Part | Holds |
 |---|---|
-| `project.yml`, `xcconfigs/Config.xcconfig` | App Store and Direct targets (`APPSTORE`/`DIRECT` flags), SwiftKit products per channel (Sparkle in Direct only), unit and UI test targets, settings from the owner profile |
-| Test plans | full, unit, UI and Keychain plans written from the generated target IDs; demo variable `<APP>_DEMO=1` |
-| `Makefile`, `scripts/` | build, run, install, tests, coverage, TSan, profiles, release gate, lint, scans, and every `package-*`, `preflight-*`, `setup-*`, `publish-*`, `submit-*` and `unpublish-direct` step, with script tests |
+| `project.yml`, `xcconfigs/Config.xcconfig` | App Store and Direct targets (`APPSTORE`/`DIRECT` flags, `Distribution` value), `Debug`, `Release-AppStore`, `Release-TestFlight` and `Release-Direct` configurations (`ENVIRONMENT` Xcode, Production, Sandbox), Info.plist and entitlements generated from `project.yml`, SwiftKit 6 products per channel (Sparkle in Direct only, Sentry alerting in both), unit, UI and Direct UI test targets, `__APP__-Demo` scheme, `marketing/demo` resources left out of release builds, settings from the owner profile |
+| Test plans | full, unit, UI and Direct UI plans written from the generated target IDs; demo variable `<APP>_DEMO=1`; `UITestSupport` accessibility audit helper |
+| `Makefile`, `scripts/` | build, run, install, tests, coverage, TSan, profiles, release gate, strict SwiftLint (every rule on, house custom rules), duplicate scan (PMD CPD), dead-code scan, Sentry dSYM upload on every publish, and every `package-*`, `preflight-*`, `setup-*`, `publish-*`, `submit-*` and `unpublish-direct` step, with script tests |
 | `homebrew/` | cask source; `make publish-direct` renders it into the owner's `homebrew-tap` repo |
-| `appstore/` | asc metadata, `app.json`, trial and activation in-app purchases, privacy answers |
+| `appstore/` | asc metadata, `app.json`, trial and activation in-app purchases, offer-code message, privacy answers (crash and diagnostic data, not linked) |
+| `.env.op` | 1Password reference for the Sentry upload token |
+| `<slug>-cli`, `Packages/<App>CLI` | command-line tool in `Contents/Helpers` with `--version` and a test; new commands go in the package |
 | `.github/`, `ci_scripts/` | Linux scans, macOS jobs behind `MACOS_CI`, release workflow, CodeQL, Xcode Cloud scripts |
 | `AGENTS.md`, `CLAUDE.md` | start-of-session steps and never-break rules; `CLAUDE.md` is `@AGENTS.md` |
 | `docs/adr/README.md` | empty index; no template ADRs |
 | Other repos | `storefronts` `new-product`, `brand-assets-kit` `new-product`, website `new-app`, `infra-github` `new-repo` |
 
-- Set `SPARKLE_PUBLIC_ED_KEY`, `APP_STORE_APP_ID` and `CREEM_CHECKOUT_URL` once they exist.
+- Set `SPARKLE_PUBLIC_ED_KEY`, `APP_STORE_APP_ID`, `CREEM_CHECKOUT_URL` and `SENTRY_DSN` once they exist.
+- After a change to Bukku's tooling, diff every template file against Bukku (`__APP__` filled with `Bukku`) and port each generic difference in the same change.
 - Add a package under `Packages/<Name>` and its products in `project.yml` (`excludeFromProject: true`), then `make generate-project`: it rewrites the workspace, and `ANALYZE_PACKAGES` and Xcode Cloud (which builds the workspace) pick the package up.
-- Reusable code lives in SwiftKit (`https://github.com/aleksgorbenko/SwiftKit`): `SystemKit`, `FuzzyRank`, `UpdaterInterface`, `SparkleUpdater`, `LicenceKit`, `LicenceKitAppStore`, `LicenceKitDirect`, `LicenceKitUI`, `SettingsKit` (Settings tabs, sections, rows, pickers, badges; `LicenceSettingsTabView` lives in `LicenceKitUI`).
+- Reusable code lives in SwiftKit (`https://github.com/aleksgorbenko/SwiftKit`): `SystemKit`, `FuzzyRank`, `WindowKit`, `SettingsKit` (Settings tabs, sections, rows, pickers, badges; `LicenceSettingsTabView` lives in `LicenceKitUI`), `CLIKit`, `ShortcutKit`, `UpdaterInterface`, `SparkleUpdater`, `LicenceKit`, `LicenceKitAppStore`, `LicenceKitDirect`, `LicenceKitUI`, `AlertingKit`, `AlertingKitSentry`.

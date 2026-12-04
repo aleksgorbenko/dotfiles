@@ -9,15 +9,18 @@
 
 ## Never break
 
-1. Edit `project.yml`, never `.pbxproj` or schemes; run `make generate-project`.
+1. Edit `project.yml`, never `.pbxproj`, schemes, `Info.plist` or entitlements files; run `make generate-project` and restore the schemes before committing.
 2. Build, test, lint and package only through Make targets; packaging runs `make check-release` first.
 3. Zero warnings and complete strict concurrency; no `DispatchQueue`, `Thread.isMainThread`, `ObservableObject` or `@Published`.
-4. Every system call sits behind a narrow protocol injected through an initialiser; tests use `Fake…` doubles and never touch real user data.
-5. New logic ships with tests; non-view coverage stays at or above 80%.
-6. Channel-specific code uses the `APPSTORE`/`DIRECT` flags; `#if` only where code cannot exist in the other build.
-7. Persisted `UserDefaults` keys and raw values never change once shipped.
-8. Use the `DOMAIN.md` vocabulary; lint fails on banned words.
-9. User-facing changes are checked in the running app before they are committed.
+4. Every system call sits behind a narrow protocol injected through an initialiser; tests use `Fake…` doubles and never touch real user data; no `#if DEBUG` test hooks; never assert on logs.
+5. No new entitlement without a new ADR.
+6. New logic ships with tests; non-view coverage stays at or above 80%.
+7. Channel-specific code uses the positive `APPSTORE`/`DIRECT` flags and the `Distribution` value; `#if` only where code cannot exist in the other build.
+8. Persisted `UserDefaults` keys and raw values never change once shipped.
+9. Use the `DOMAIN.md` vocabulary; lint fails on banned words.
+10. User-facing changes are checked in the running app before they are committed.
+11. Custom colours come from the design system asset catalogue; no colour literals in Swift.
+12. Crash and error reports go to Sentry only when the user turns on Send Crash Reports.
 
 ## Where things are
 
@@ -28,7 +31,20 @@
 | Packages, targets and where new code goes | `PACKAGES.md` |
 | Decisions and their reasons | `docs/adr/` |
 | App Store files | `appstore/README.md` |
+| Feature designs (services, protocols) | `docs/design/` |
 | Setup, checks, release steps | `README.md`, `make help` |
+
+## Everyday commands
+
+| Task | Command |
+|---|---|
+| Build and run | `make run`, `make run-direct`, `make run-demo` |
+| Unit tests | `make test-unit` |
+| Full tests with coverage | `make test-coverage` |
+| UI tests | `make test-ui`, `make test-ui-direct` |
+| Lint and format | `make lint`, `make lint-analyze`, `make fmt` |
+| Before a release | `make check-release` |
+| Change a package version | `make update-packages` (`SWIFTKIT=X.Y.Z` for SwiftKit) |
 
 ## CI
 
@@ -42,4 +58,4 @@
 ## Commits
 
 - Conventional Commits with a scope: `feat(settings): …`, `fix(search): …`.
-- Never push or merge to `main` without the owner's go-ahead.
+- One change per branch; never push or merge to `main` without the owner's go-ahead.

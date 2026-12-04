@@ -4,9 +4,7 @@ set -euo pipefail
 : "${WORKSPACE:?}" "${SCHEME:?}" "${DESTINATION:?}" "${RESULT:?}" "${COVERAGE_MIN:?}"
 read -r -a flags <<<"${XCODEBUILD_FLAGS:-}"
 
-main_result="${RESULT%.xcresult}-main.xcresult"
-keychain_result="${RESULT%.xcresult}-keychain.xcresult"
-rm -rf "$RESULT" "$main_result" "$keychain_result"
+rm -rf "$RESULT"
 
 run_tests() {
   local result=$1 append=$2
@@ -25,8 +23,6 @@ run_tests() {
   fi
 }
 
-run_tests "$main_result" new
-run_tests "$keychain_result" append -testPlan __APP__-Keychain
-xcrun xcresulttool merge "$main_result" "$keychain_result" --output-path "$RESULT"
+run_tests "$RESULT" new
 xcrun xccov view --report --json "$RESULT" >"$RESULT.json"
 python3 scripts/check_coverage.py "$RESULT.json" "$COVERAGE_MIN"
