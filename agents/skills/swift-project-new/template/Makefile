@@ -68,7 +68,7 @@ PKG_APPSTORE = $(EXPORT_APPSTORE)/$(APP_NAME).pkg
 XCODE_AUTH ?=
 SPARKLE_BIN := $(shell ls -d $$HOME/Library/Developer/Xcode/DerivedData/__APP__-*/SourcePackages/artifacts/sparkle/Sparkle/bin 2>/dev/null | head -1)
 
-SWIFT_FORMAT_PATHS := __APP__ __APP__Tests __APP__UITests __APP__DirectUITests UITestSupport \
+SWIFT_FORMAT_PATHS := __APP__ __APP__Tests __APP__UITests __APP__DirectUITests UITestSupport __APP__CLITool \
         $(if $(wildcard Packages),$(shell find Packages -mindepth 2 -maxdepth 2 -type d \( -name Sources -o -name Tests \)))
 COMPILER_LOG ?=
 ANALYZE_PACKAGES := $(notdir $(patsubst %/Package.swift,%,$(wildcard Packages/*/Package.swift)))

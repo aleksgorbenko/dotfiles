@@ -49,6 +49,12 @@
 - Schemes: `__APP__`, `__APP__-Direct`, `__APP__-Demo` (runs with `__DEMO_VARIABLE__=1`).
 - Packages read the channel from the `Distribution` Info.plist value, never from `APPSTORE`.
 
+## Command line
+
+- `__SLUG__` sits in `__APP__.app/Contents/Helpers`; target `__SLUG__-cli`, commands in `Packages/__APP__CLI`.
+- `__SLUG__ --version` prints `MARKETING_VERSION` from the tool's embedded Info.plist.
+- Add a command as a `ParsableCommand` in `Packages/__APP__CLI` with a test; the Shortcuts action and the command share one service.
+
 ## Auto-update (Direct only)
 
 - Signing key: Ed25519 from Sparkle's `generate_keys`, in the login Keychain.

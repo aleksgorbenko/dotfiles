@@ -16,7 +16,10 @@ def plan(app, ids, demo_variable, targets, host=None):
     container = f"container:{app}.xcodeproj"
     entries = []
     for name, extra in targets:
-        entry = {"target": {"containerPath": container, "identifier": ids[name], "name": name}}
+        if name in ids:
+            entry = {"target": {"containerPath": container, "identifier": ids[name], "name": name}}
+        else:
+            entry = {"target": {"containerPath": f"container:Packages/{app}CLI", "identifier": name, "name": name}}
         entry.update(extra)
         entries.append(entry)
     return {
@@ -34,10 +37,13 @@ def plan(app, ids, demo_variable, targets, host=None):
 def main(directory, app, demo_variable):
     root = pathlib.Path(directory)
     ids = target_ids((root / f"{app}.xcodeproj" / "project.pbxproj").read_text())
-    unit, ui = f"{app}Tests", f"{app}UITests"
+    unit, ui, cli = f"{app}Tests", f"{app}UITests", f"{app}CLITests"
     plans = {
-        f"{app}.xctestplan": [(unit, {"parallelizable": True})],
-        f"{app}-Unit.xctestplan": [(unit, {"parallelizable": True, "skippedTags": {"tags": ["integration"]}})],
+        f"{app}.xctestplan": [(unit, {"parallelizable": True}), (cli, {"parallelizable": True})],
+        f"{app}-Unit.xctestplan": [
+            (unit, {"parallelizable": True, "skippedTags": {"tags": ["integration"]}}),
+            (cli, {"parallelizable": True, "skippedTags": {"tags": ["integration"]}}),
+        ],
         f"{app}-UI.xctestplan": [(ui, {"parallelizable": False})],
         f"{app}-Direct-UI.xctestplan": [(f"{app}-DirectUITests", {"parallelizable": False})],
     }

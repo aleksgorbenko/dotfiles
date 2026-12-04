@@ -155,7 +155,7 @@ custom_rules:
     severity: error
   no_computed_property:
     name: "No computed property"
-    regex: "\\bvar(?=\\s+(?!(?:body|title|description|typeDisplayRepresentation|caseDisplayRepresentations|displayRepresentation|appShortcuts|localizedStringResource|defaultQuery|id|errorDescription|failureReason|recoverySuggestion|debugDescription|testDescription|canBecomeKey|canBecomeMain|acceptsFirstResponder|isFlipped|intrinsicContentSize|runsForEachTargetApplicationUIConfiguration|isRecursive)\\b)\\w+\\s*:\\s*[^=\\n{]+\\{(?!\\s*(?:didSet|willSet)\\b)(?!\\s*get\\s*(?:set\\s*)?\\}))"
+    regex: "\\bvar(?=\\s+(?!(?:body|title|description|typeDisplayRepresentation|caseDisplayRepresentations|displayRepresentation|appShortcuts|localizedStringResource|defaultQuery|id|errorDescription|failureReason|recoverySuggestion|debugDescription|testDescription|canBecomeKey|canBecomeMain|acceptsFirstResponder|isFlipped|intrinsicContentSize|runsForEachTargetApplicationUIConfiguration|isRecursive|configuration)\\b)\\w+\\s*:\\s*[^=\\n{]+\\{(?!\\s*(?:didSet|willSet)\\b)(?!\\s*get\\s*(?:set\\s*)?\\}))"
     match_kinds: [keyword]
     message: "Use a method (card.isLive()), not a computed property; only Apple protocol requirements may be computed."
     severity: error

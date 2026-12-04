@@ -29,6 +29,9 @@ packages:
   SwiftKit:
     url: https://github.com/aleksgorbenko/SwiftKit
     majorVersion: 6.0.0
+  __APP__CLI:
+    path: Packages/__APP__CLI
+    excludeFromProject: true
 
 settings:
   base:
@@ -132,8 +135,48 @@ targetTemplates:
     dependencies:
       - package: SwiftKit
         products: [SystemKit, UpdaterInterface, LicenceKit, LicenceKitAppStore, LicenceKitUI, SettingsKit, WindowKit, AlertingKit, AlertingKitSentry]
+      - target: __SLUG__-cli
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
 
 targets:
+  __SLUG__-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - path: __APP__CLITool
+        excludes: [Info.plist]
+    info:
+      path: __APP__CLITool/Info.plist
+      properties:
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+    entitlements:
+      path: __APP__CLITool/__SLUG__-cli.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+    dependencies:
+      - package: __APP__CLI
+        product: __APP__CLI
+      - package: SwiftKit
+        product: CLIKit
+    settings:
+      groups: [swiftConcurrency]
+      base:
+        CODE_SIGN_STYLE: Automatic
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: NO
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)$(APP_BUNDLE_ID_SUFFIX).cli
+        PRODUCT_MODULE_NAME: __APP__CLITool
+        PRODUCT_NAME: $(APP_SLUG)
+        SKIP_INSTALL: YES
+
   __APP__:
     templates: [__APP__App]
     info:

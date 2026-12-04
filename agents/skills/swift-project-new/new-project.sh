@@ -42,7 +42,7 @@ destination() {
     vale/*) echo ".$1" ;;
     PrivacyInfo.xcprivacy) echo "$app/PrivacyInfo.xcprivacy" ;;
     homebrew/cask.rb) echo "homebrew/$slug.rb" ;;
-    *) printf '%s' "$1" | sed "s|__LOCALE__|$LOCALE|g" ;;
+    *) printf '%s' "$1" | sed -e "s|__LOCALE__|$LOCALE|g" -e "s|__APP__|$app|g" -e "s|__SLUG__|$slug|g" ;;
   esac
 }
 
@@ -114,6 +114,7 @@ nonisolated internal final class ${app}DirectUITests: XCTestCase {
 }
 EOF
 
+(cd "$dir" && swiftlint lint --fix --only-rule sorted_imports --quiet)
 (cd "$dir" && python3 scripts/storekit_config.py --products appstore/in-app-purchases.json \
   --app-config appstore/app.json --output "$app.storekit")
 for plan in "$app" "$app-Unit" "$app-UI" "$app-Direct-UI"; do echo "{}" > "$dir/$plan.xctestplan"; done

@@ -6,7 +6,8 @@ from pathlib import Path
 
 APP = "__APP__"
 WORKSPACE = Path(f"{APP}.xcworkspace/contents.xcworkspacedata")
-SKIPPED = {".git", ".DS_Store", "Packages", "build.noindex", f"{APP}.xcodeproj", f"{APP}.xcworkspace", APP, f"{APP}Tests", f"{APP}UITests"}
+SKIPPED = {".git", ".DS_Store", "Packages", "build.noindex", f"{APP}.xcodeproj", f"{APP}.xcworkspace", APP, f"{APP}Tests", f"{APP}UITests",
+           f"{APP}DirectUITests", f"{APP}CLITool", "UITestSupport"}
 
 
 def ignored(names):

@@ -24,6 +24,7 @@ description: Create a new macOS app from an XcodeGen project.yml template with t
 | `homebrew/` | cask source; `make publish-direct` renders it into the owner's `homebrew-tap` repo |
 | `appstore/` | asc metadata, `app.json`, trial and activation in-app purchases, offer-code message, privacy answers (crash and diagnostic data, not linked) |
 | `.env.op` | 1Password reference for the Sentry upload token |
+| `<slug>-cli`, `Packages/<App>CLI` | command-line tool in `Contents/Helpers` with `--version` and a test; new commands go in the package |
 | `.github/`, `ci_scripts/` | Linux scans, macOS jobs behind `MACOS_CI`, release workflow, CodeQL, Xcode Cloud scripts |
 | `AGENTS.md`, `CLAUDE.md` | start-of-session steps and never-break rules; `CLAUDE.md` is `@AGENTS.md` |
 | `docs/adr/README.md` | empty index; no template ADRs |
