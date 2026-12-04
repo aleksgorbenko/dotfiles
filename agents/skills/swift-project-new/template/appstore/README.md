@@ -12,9 +12,11 @@ Both channels: **setup** (app / version information) -> **publish** (upload the 
 | `make create-appstore` | New app only: registers the bundle ID, applies capabilities from the entitlements, creates the App Store app record (Apple web session), writes `APP_STORE_APP_ID`; prints the command that opens the project in Xcode |
 | `make setup-xcode-cloud` | Creates or updates the Xcode Cloud workflows in `xcode-cloud.json` (`{app}`, `{container}` filled from the Makefile; `replaces` lists old names so a rename updates the same workflow); needs the Xcode Cloud product Xcode creates |
 | `make generate-appstore` | `description` + `promotionalText` in `appstore/metadata/version/<version>/__LOCALE__.json` from the blog page (blog is the source of truth; features marked † are Direct-only and left out); `whatsNew` from `release-notes/<version>.md` |
-| `make package-appstore` | `archive-appstore` + `export-appstore` to `build.noindex/appstore/export/__APP__.pkg`, no upload |
+| `make package-appstore` | `archive-appstore` + `export-appstore` to `build.noindex/appstore/<configuration>/export/__APP__.pkg` (`Release-AppStore`, or `Release-TestFlight` for `*-testflight` targets), no upload |
 | `make setup-appstore` | Everything in this folder: version, listing, `app.json` settings, review notes, in-app purchases and prices, screenshots; each step reads App Store Connect first and sends only what differs; stops on a live version |
 | `make setup-appstore-promotional-text` | Only `promotionalText`, the one field Apple accepts on a live version |
+| `make setup-appstore-purchases` | In-app purchases, prices, offer codes (`inAppPurchaseOfferCodes`, free in every territory) and their one-time codes up to `quantity` (Apple sells batches of 500 or more); works on a live version |
+| `make list-appstore-offer-codes` | Prints the unsent one-time offer codes; `LIMIT=N` prints N ready-to-send messages from `offer-code-message.txt` and marks them sent in `appstore/offer-codes-sent/` (git-ignored); each code works once |
 | `make generate-storekit` | `__APP__.storekit` for local purchases, from `in-app-purchases.json` and `app.json` |
 | `make publish-appstore` | Preflight, setup-appstore, package, upload, attach the build to the version |
 | `make submit-appstore` | Submit the attached build for App Review |

@@ -19,6 +19,7 @@
   "profanityOrCrudeHumor": "NONE",
   "sexualContentGraphicAndNudity": "NONE",
   "sexualContentOrNudity": "NONE",
+  "sharedLocation": false,
   "socialMedia": false,
   "socialMediaAgeRestricted": false,
   "unrestrictedWebAccess": false,

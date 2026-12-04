@@ -4,7 +4,7 @@ import pathlib
 import sys
 
 EXCLUDED_PARTS = ("/Tests/", "/.build/", "DerivedData", "/SourcePackages/", "/Views/")
-EXCLUDED_PREFIXES = ("__APP__Tests/", "__APP__UITests/")
+EXCLUDED_PREFIXES = ("__APP__Tests/", "__APP__UITests/", "__APP__DirectUITests/", "UITestSupport/")
 EXCLUDED_SUFFIXES = ("View.swift",)
 
 

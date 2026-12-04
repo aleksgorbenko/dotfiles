@@ -11,6 +11,7 @@ Bool
 codesign
 config
 configs
+cookieless
 Creem
 Dependabot
 DMGs
@@ -34,6 +35,7 @@ Netlify
 noindex
 nonisolated
 notarytool
+NSWorkspace
 outskirts
 plist
 PRs
@@ -43,13 +45,16 @@ spctl
 storekit
 struct
 SwiftKit
+SWIFTKIT
 tagline
 tccutil
 testflight
 tsan
+tunables
 unregister
 WCAG
 webkit
+whatsNew
 xcbeautify
 xcodebuild
 xcodeproj

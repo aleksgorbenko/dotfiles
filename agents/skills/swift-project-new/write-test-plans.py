@@ -11,7 +11,8 @@ def target_ids(pbxproj):
     return {name: identifier for identifier, name in pattern.findall(pbxproj)}
 
 
-def plan(app, ids, demo_variable, targets):
+def plan(app, ids, demo_variable, targets, host=None):
+    host = host or app
     container = f"container:{app}.xcodeproj"
     entries = []
     for name, extra in targets:
@@ -23,7 +24,7 @@ def plan(app, ids, demo_variable, targets):
         "defaultOptions": {
             "environmentVariableEntries": [{"key": demo_variable, "value": "1"}],
             "performanceAntipatternCheckerEnabled": True,
-            "targetForVariableExpansion": {"containerPath": container, "identifier": ids[app], "name": app},
+            "targetForVariableExpansion": {"containerPath": container, "identifier": ids[host], "name": host},
         },
         "testTargets": entries,
         "version": 1,
@@ -38,9 +39,11 @@ def main(directory, app, demo_variable):
         f"{app}.xctestplan": [(unit, {"parallelizable": True})],
         f"{app}-Unit.xctestplan": [(unit, {"parallelizable": True, "skippedTags": {"tags": ["integration"]}})],
         f"{app}-UI.xctestplan": [(ui, {"parallelizable": False})],
+        f"{app}-Direct-UI.xctestplan": [(f"{app}-DirectUITests", {"parallelizable": False})],
     }
+    hosts = {f"{app}-Direct-UI.xctestplan": f"{app}-Direct"}
     for name, targets in plans.items():
-        text = json.dumps(plan(app, ids, demo_variable, targets), indent=2, separators=(",", " : "))
+        text = json.dumps(plan(app, ids, demo_variable, targets, hosts.get(name)), indent=2, separators=(",", " : "))
         (root / name).write_text(text + "\n")
 
 

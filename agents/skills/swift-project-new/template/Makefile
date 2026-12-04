@@ -46,7 +46,10 @@ APP_DIRECT := $(EXPORT_DIRECT)/$(APP_NAME).app
 VERSION := $(call xcconfig,MARKETING_VERSION)
 DMG_DIRECT := $(RELEASE_DIR)/$(APP_NAME)-$(VERSION).dmg
 NOTARY_PROFILE := notary
-APPSTORE_DIR := build.noindex/appstore
+APPSTORE_CONFIGURATION ?= $(if $(filter %-testflight,$(MAKECMDGOALS)),Release-TestFlight,Release-AppStore)
+APPSTORE_DIR = build.noindex/appstore/$(APPSTORE_CONFIGURATION)
+SENTRY_ORG := __SENTRY_ORG__
+SENTRY_PROJECT := __SLUG__
 COVERAGE_RESULT := build.noindex/coverage.xcresult
 COVERAGE_MIN := 80
 ITERATIONS ?= 100
@@ -58,14 +61,14 @@ LAUNCH_BUDGET_MS ?= 500
 STATUS_BUILDS ?= 5
 TESTS ?=
 STRINGS_CATALOG := __APP__/Localizable.xcstrings
-ARCHIVE_APPSTORE := $(APPSTORE_DIR)/$(APP_NAME).xcarchive
-EXPORT_APPSTORE := $(APPSTORE_DIR)/export
-EXPORT_OPTIONS_APPSTORE := $(APPSTORE_DIR)/ExportOptions.plist
-PKG_APPSTORE := $(EXPORT_APPSTORE)/$(APP_NAME).pkg
+ARCHIVE_APPSTORE = $(APPSTORE_DIR)/$(APP_NAME).xcarchive
+EXPORT_APPSTORE = $(APPSTORE_DIR)/export
+EXPORT_OPTIONS_APPSTORE = $(APPSTORE_DIR)/ExportOptions.plist
+PKG_APPSTORE = $(EXPORT_APPSTORE)/$(APP_NAME).pkg
 XCODE_AUTH ?=
 SPARKLE_BIN := $(shell ls -d $$HOME/Library/Developer/Xcode/DerivedData/__APP__-*/SourcePackages/artifacts/sparkle/Sparkle/bin 2>/dev/null | head -1)
 
-SWIFT_FORMAT_PATHS := __APP__ __APP__Tests __APP__UITests \
+SWIFT_FORMAT_PATHS := __APP__ __APP__Tests __APP__UITests __APP__DirectUITests UITestSupport \
         $(if $(wildcard Packages),$(shell find Packages -mindepth 2 -maxdepth 2 -type d \( -name Sources -o -name Tests \)))
 COMPILER_LOG ?=
 ANALYZE_PACKAGES := $(notdir $(patsubst %/Package.swift,%,$(wildcard Packages/*/Package.swift)))
@@ -229,10 +232,17 @@ preflight-direct:
 
 PUBLISH_DIRECT_STEPS := publish-github-release publish-appcast publish-blog publish-creem publish-homebrew publish-tag
 
+.PHONY: upload-sentry-symbols
+upload-sentry-symbols:
+	OP_SERVICE_ACCOUNT_TOKEN="$$(security find-generic-password -s op-service-account-agents -w)" \
+		SENTRY_FORCE_ENV_TOKEN=1 SENTRY_ORG=$(SENTRY_ORG) SENTRY_PROJECT=$(SENTRY_PROJECT) \
+		op run --env-file=.env.op -- sentry debug-files upload --type dsym $(ARCHIVE)/dSYMs
+
 .PHONY: publish-direct
 publish-direct:
 	$(PUBLISH) preflight
 	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-direct; fi
+	$(MAKE) upload-sentry-symbols ARCHIVE=$(ARCHIVE_DIRECT)
 	$(PUBLISH) verify-artifacts
 	set -e; for step in $(PUBLISH_DIRECT_STEPS); do $(PUBLISH) $$step; done
 
@@ -266,7 +276,7 @@ APPSTORE = APP_NAME=$(APP_NAME) APP_BUNDLE_ID=$(APP_BUNDLE_ID) APP_SLUG=$(APP_SL
 archive-appstore:
 	@test -n "$(APPSTORE_BUILD)" || { echo "usage: make archive-appstore APPSTORE_BUILD=<n>"; exit 1; }
 	rm -rf $(ARCHIVE_APPSTORE)
-	xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration Release-AppStore \
+	xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration $(APPSTORE_CONFIGURATION) \
 		-destination 'generic/platform=macOS' -archivePath $(ARCHIVE_APPSTORE) -skipPackagePluginValidation -allowProvisioningUpdates $(XCODE_AUTH) \
 		CURRENT_PROJECT_VERSION=$(APPSTORE_BUILD) archive
 
@@ -285,6 +295,9 @@ package-appstore: check-release
 .PHONY: verify-appstore
 verify-appstore:
 	codesign --verify --deep --strict --verbose=2 $(ARCHIVE_APPSTORE)/Products/Applications/$(APP_NAME).app
+	expected="$$(xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -configuration $(APPSTORE_CONFIGURATION) -showBuildSettings 2>/dev/null | awk -F' = ' '/ ENVIRONMENT = /{print $$2; exit}')"; \
+		actual="$$(plutil -extract Environment raw $(ARCHIVE_APPSTORE)/Products/Applications/$(APP_NAME).app/Contents/Info.plist)"; \
+		[ -n "$$expected" ] && [ "$$expected" = "$$actual" ] || { echo "error: archive environment $$actual, $(APPSTORE_CONFIGURATION) needs $$expected"; exit 1; }
 	python3 scripts/check_entitlements.py $(ARCHIVE_APPSTORE)/Products/Applications/$(APP_NAME).app __APP__/__APP__.entitlements
 
 .PHONY: preflight-appstore
@@ -355,6 +368,7 @@ publish-appstore:
 	$(APPSTORE) preflight
 	$(APPSTORE) setup-appstore
 	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-appstore; fi
+	$(MAKE) upload-sentry-symbols ARCHIVE=$(ARCHIVE_APPSTORE)
 	$(APPSTORE) publish-appstore
 
 .PHONY: submit-appstore
@@ -370,7 +384,8 @@ setup-testflight:
 .PHONY: publish-testflight
 publish-testflight:
 	$(APPSTORE) preflight
-	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-appstore; fi
+	@if [ "$(SKIP_BUILD)" != 1 ]; then $(MAKE) package-appstore APPSTORE_CONFIGURATION=$(APPSTORE_CONFIGURATION); fi
+	$(MAKE) upload-sentry-symbols ARCHIVE=$(ARCHIVE_APPSTORE)
 	$(APPSTORE) publish-testflight
 
 .PHONY: submit-testflight
@@ -411,6 +426,11 @@ test-unit-tsan: check-test-plan quit-built-app
 test-ui: quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' \
 		-testPlan __APP__-UI $(if $(TESTS),-only-testing:$(TESTS)) -derivedDataPath $(UI_TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
+
+.PHONY: test-ui-direct
+test-ui-direct: quit-built-app
+	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_DIRECT) -destination '$(DESTINATION)' \
+		-testPlan __APP__-Direct-UI -allowProvisioningUpdates $(if $(TESTS),-only-testing:$(TESTS)) -derivedDataPath $(UI_TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
 
 .PHONY: test-until-failure
 test-until-failure: check-test-plan quit-built-app

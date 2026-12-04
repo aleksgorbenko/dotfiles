@@ -8,6 +8,9 @@ profile="${SWIFT_PROJECT_OWNER:-$HOME/.config/swift-project-new/owner.env}"
 [ -f "$profile" ] || { echo "error: missing $profile (copy owner.env.example from this skill)" >&2; exit 1; }
 # shellcheck source=/dev/null
 . "$profile"
+for key in $(sed -n 's/^\([A-Z_]*\)=.*/\1/p' "$(dirname "$0")/owner.env.example"); do
+  [ -n "${!key:-}" ] || { echo "error: $key is empty in $profile (see owner.env.example)" >&2; exit 1; }
+done
 
 dir=$1 app=$2 macos=${3:-15.5}
 slug=$(printf '%s' "$app" | tr '[:upper:]' '[:lower:]')
@@ -26,7 +29,9 @@ fill() {
     -e "s|__BASE_TERRITORY__|$BASE_TERRITORY|g" \
     -e "s|__LOCALE__|$LOCALE|g" -e "s|__CONTACT_EMAIL__|$CONTACT_EMAIL|g" \
     -e "s|__CONTACT_FIRST_NAME__|$CONTACT_FIRST_NAME|g" -e "s|__CONTACT_LAST_NAME__|$CONTACT_LAST_NAME|g" \
-    -e "s|__CONTACT_PHONE__|$CONTACT_PHONE|g" -e "s|__YEAR__|$(date +%Y)|g" "$1" > "$2"
+    -e "s|__CONTACT_PHONE__|$CONTACT_PHONE|g" -e "s|__YEAR__|$(date +%Y)|g" \
+    -e "s|__DEMO_VARIABLE__|$demo_variable|g" -e "s|__SENTRY_ORG__|$SENTRY_ORG|g" \
+    -e "s|__SENTRY_TOKEN_ITEM__|$SENTRY_TOKEN_ITEM|g" "$1" > "$2"
 }
 
 destination() {
@@ -36,9 +41,6 @@ destination() {
     yamllint.yaml) echo .yamllint.yaml ;;
     vale/*) echo ".$1" ;;
     PrivacyInfo.xcprivacy) echo "$app/PrivacyInfo.xcprivacy" ;;
-    app/app.entitlements) echo "$app/$app.entitlements" ;;
-    app/app-Direct.entitlements) echo "$app/$app-Direct.entitlements" ;;
-    app/Direct-Info.plist) echo "$app/$app-Direct-Info.plist" ;;
     homebrew/cask.rb) echo "homebrew/$slug.rb" ;;
     *) printf '%s' "$1" | sed "s|__LOCALE__|$LOCALE|g" ;;
   esac
@@ -53,7 +55,7 @@ done
 chmod +x "$dir"/scripts/*.py "$dir"/scripts/*.sh "$dir"/ci_scripts/*.sh
 
 mkdir -p "$dir/$app/Assets.xcassets/AppIcon.appiconset" "$dir/$app/Assets.xcassets/AccentColor.colorset" \
-  "$dir/${app}Tests" "$dir/${app}UITests"
+  "$dir/${app}Tests" "$dir/${app}UITests" "$dir/${app}DirectUITests"
 printf '{\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > "$dir/$app/Assets.xcassets/Contents.json"
 printf '{\n  "images" : [],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > "$dir/$app/Assets.xcassets/AppIcon.appiconset/Contents.json"
 printf '{\n  "colors" : [],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > "$dir/$app/Assets.xcassets/AccentColor.colorset/Contents.json"
@@ -99,7 +101,22 @@ nonisolated internal final class ${app}UITests: XCTestCase {
 }
 EOF
 
-for plan in "$app" "$app-Unit" "$app-UI"; do echo "{}" > "$dir/$plan.xctestplan"; done
+cat > "$dir/${app}DirectUITests/${app}DirectUITests.swift" <<EOF
+import XCTest
+
+nonisolated internal final class ${app}DirectUITests: XCTestCase {
+    @MainActor
+    internal func testLaunches() {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+}
+EOF
+
+(cd "$dir" && python3 scripts/storekit_config.py --products appstore/in-app-purchases.json \
+  --app-config appstore/app.json --output "$app.storekit")
+for plan in "$app" "$app-Unit" "$app-UI" "$app-Direct-UI"; do echo "{}" > "$dir/$plan.xctestplan"; done
 (cd "$dir" && xcodegen generate --spec project.yml --quiet)
 python3 "$skill/write-test-plans.py" "$dir" "$app" "$demo_variable"
 (cd "$dir" && xcodegen generate --spec project.yml --quiet)
@@ -125,6 +142,7 @@ scaffold "$INFRA_GITHUB_DIR" new-repo NAME="$app" DESCRIPTION="$app for macOS"
   scripts/workspace.py write
   make install-hooks
   make resolve-packages
+  command git add -A
   make check-release
   command git add -A
   command git commit -q -m "chore: new $app project"
@@ -137,4 +155,5 @@ else
   echo "todo: make -C $dir setup-ci"
 fi
 
+echo "todo: create Sentry project $slug in $SENTRY_ORG; put its DSN in SENTRY_DSN (xcconfigs/Config.xcconfig)"
 echo "created $dir; open $dir/$app.xcworkspace"

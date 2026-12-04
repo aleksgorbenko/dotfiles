@@ -13,11 +13,13 @@ options:
 configs:
   Debug: debug
   Release-AppStore: release
+  Release-TestFlight: release
   Release-Direct: release
 
 configFiles:
   Debug: xcconfigs/Config.xcconfig
   Release-AppStore: xcconfigs/Config.xcconfig
+  Release-TestFlight: xcconfigs/Config.xcconfig
   Release-Direct: xcconfigs/Config.xcconfig
 
 fileGroups:
@@ -26,7 +28,7 @@ fileGroups:
 packages:
   SwiftKit:
     url: https://github.com/aleksgorbenko/SwiftKit
-    majorVersion: 3.0.0
+    majorVersion: 6.0.0
 
 settings:
   base:
@@ -126,49 +128,111 @@ targetTemplates:
     platform: macOS
     sources:
       - path: __APP__
-        excludes: [__APP__-Direct-Info.plist]
+        excludes: [__APP__-Direct-Info.plist, __APP__-Info.plist]
     dependencies:
       - package: SwiftKit
-        products: [SystemKit, UpdaterInterface, LicenceKit, LicenceKitUI, SettingsKit]
+        products: [SystemKit, UpdaterInterface, LicenceKit, LicenceKitAppStore, LicenceKitUI, SettingsKit, WindowKit, AlertingKit, AlertingKitSentry]
 
 targets:
   __APP__:
     templates: [__APP__App]
-    dependencies:
-      - package: SwiftKit
-        product: LicenceKitAppStore
+    info:
+      path: __APP__/__APP__-Info.plist
+      properties: &appInfo
+        ActivationProductID: $(ACTIVATION_PRODUCT_ID)
+        AppBundleID: $(APP_BUNDLE_ID)
+        AppName: $(APP_NAME)
+        AppStoreAppID: $(APP_STORE_APP_ID)
+        CFBundleDevelopmentRegion: en
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIconFile: AppIcon
+        CFBundleIconName: AppIcon
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleSupportedPlatforms: [MacOSX]
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        Distribution: $(DISTRIBUTION)
+        Environment: $(ENVIRONMENT)
+        ITSAppUsesNonExemptEncryption: false
+        KeychainLicenceService: $(KEYCHAIN_LICENCE_SERVICE)
+        LSApplicationCategoryType: $(APP_CATEGORY)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        MoreAppsURL: $(MORE_APPS_URL)
+        NSHumanReadableCopyright: $(APP_COPYRIGHT)
+        SentryDSN: $(SENTRY_DSN)
+        SupportURL: $(SUPPORT_URL)
+        TrialProductID: $(TRIAL_PRODUCT_ID)
+        WebsiteURL: $(WEBSITE_URL)
+    entitlements:
+      path: __APP__/__APP__.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
     settings:
       groups: [app]
       base:
-        CODE_SIGN_ENTITLEMENTS: __APP__/__APP__.entitlements
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_NSHumanReadableCopyright: $(APP_COPYRIGHT)
+        DISTRIBUTION: appStore
+        GENERATE_INFOPLIST_FILE: NO
         PRODUCT_NAME: $(APP_NAME)
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE $(inherited)
       configs:
+        Release-TestFlight:
+          EXCLUDED_SOURCE_FILE_NAMES: demo
+        Release-AppStore:
+          EXCLUDED_SOURCE_FILE_NAMES: demo
         Release-Direct:
-          CODE_SIGN_ENTITLEMENTS: __APP__/__APP__-Direct.entitlements
           ENABLE_HARDENED_RUNTIME: YES
+          EXCLUDED_SOURCE_FILE_NAMES: demo
+    sources:
+      - path: marketing/demo
+        type: folder
+        buildPhase: resources
 
   __APP__-Direct:
     templates: [__APP__App]
+    info:
+      path: __APP__/__APP__-Direct-Info.plist
+      properties:
+        <<: *appInfo
+        CreemCheckoutURL: $(CREEM_CHECKOUT_URL)
+        LicenceServerURL: $(LICENCE_SERVER_URL)
+        SUEnableAutomaticChecks: false
+        SUFeedURL: $(SPARKLE_FEED_URL)
+        SUPublicEDKey: $(SPARKLE_PUBLIC_ED_KEY)
+    entitlements:
+      path: __APP__/__APP__-Direct.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)
     dependencies:
       - package: SwiftKit
         products: [SparkleUpdater, LicenceKitDirect]
     settings:
       groups: [app]
       base:
-        CODE_SIGN_ENTITLEMENTS: __APP__/__APP__-Direct.entitlements
+        DISTRIBUTION: direct
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: NO
-        INFOPLIST_FILE: __APP__/__APP__-Direct-Info.plist
         PRODUCT_NAME: $(APP_NAME)-Direct
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: DIRECT $(inherited)
       configs:
         Debug:
           APP_BUNDLE_ID_SUFFIX: .direct.debug
+        Release-TestFlight:
+          EXCLUDED_SOURCE_FILE_NAMES: demo
+        Release-AppStore:
+          EXCLUDED_SOURCE_FILE_NAMES: demo
         Release-Direct:
+          EXCLUDED_SOURCE_FILE_NAMES: demo
           PRODUCT_NAME: $(APP_NAME)
+    sources:
+      - path: marketing/demo
+        type: folder
+        buildPhase: resources
 
   __APP__Tests:
     type: bundle.unit-test
@@ -189,6 +253,7 @@ targets:
     platform: macOS
     sources:
       - path: __APP__UITests
+      - path: UITestSupport
     dependencies:
       - target: __APP__
     settings:
@@ -197,6 +262,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)UITests
         TEST_TARGET_NAME: __APP__
 
+  __APP__-DirectUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: __APP__DirectUITests
+      - path: UITestSupport
+    dependencies:
+      - target: __APP__-Direct
+    settings:
+      groups: [testBundle]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)DirectUITests
+        TEST_TARGET_NAME: __APP__-Direct
+
 schemeTemplates:
   __APP__Scheme:
     build:
@@ -204,6 +283,7 @@ schemeTemplates:
         ${app}: all
     run:
       config: Debug
+      storeKitConfiguration: __APP__.storekit
     test:
       config: Debug
       targets:
@@ -239,3 +319,15 @@ schemes:
     templateAttributes:
       app: __APP__-Direct
       release: Release-Direct
+    test:
+      testPlans:
+        - path: __APP__-Direct-UI.xctestplan
+
+  __APP__-Demo:
+    templates: [__APP__Scheme]
+    templateAttributes:
+      app: __APP__
+      release: Release-AppStore
+    run:
+      environmentVariables:
+        __DEMO_VARIABLE__: "1"
