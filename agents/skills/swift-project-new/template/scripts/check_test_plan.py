@@ -7,8 +7,6 @@ import sys
 PLAN = "__APP__.xctestplan"
 UNIT_PLAN = "__APP__-Unit.xctestplan"
 INTEGRATION_TAG = "integration"
-KEYCHAIN_TAG = "keychain"
-APP_TEST_TARGET = "__APP__Tests"
 WORKSPACE = "__APP__.xcworkspace"
 
 
@@ -54,15 +52,6 @@ def unit_plan_problems(root):
     return problems
 
 
-def keychain_problems(root):
-    for test_target in plan_targets(root, PLAN):
-        if test_target["target"]["name"] == APP_TEST_TARGET:
-            if KEYCHAIN_TAG in test_target.get("skippedTags", {}).get("tags", []):
-                return []
-            return [f"{APP_TEST_TARGET} in {PLAN} does not skip the {KEYCHAIN_TAG} tag"]
-    return [f"{APP_TEST_TARGET} is missing from {PLAN}"]
-
-
 def find_problems(root):
     targets = package_test_targets(root)
     in_workspace = workspace_packages(root)
@@ -77,7 +66,7 @@ def find_problems(root):
     for package, name in sorted(in_plan):
         if name not in targets.get(package, set()):
             problems.append(f"{name} in {PLAN} has no matching test target in {package}")
-    return problems + unit_plan_problems(root) + keychain_problems(root)
+    return problems + unit_plan_problems(root)
 
 
 def main():

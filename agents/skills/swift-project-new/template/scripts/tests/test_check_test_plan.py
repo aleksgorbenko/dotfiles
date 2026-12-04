@@ -37,9 +37,8 @@ def write_unit_plan(root, entries, skipped_tags=("integration",)):
     (root / "__APP__-Unit.xctestplan").write_text(json.dumps({"testTargets": targets}))
 
 
-def write_plan(root, entries, app_skipped_tags=("keychain",)):
+def write_plan(root, entries):
     targets = plan_targets(entries)
-    targets[-1]["skippedTags"] = {"tags": list(app_skipped_tags)}
     (root / "__APP__.xctestplan").write_text(json.dumps({"testTargets": targets}))
     write_unit_plan(root, entries)
 
@@ -59,13 +58,6 @@ class FindProblemsTests(unittest.TestCase):
         write_plan(self.root, [["Alpha", "AlphaTests"]])
 
         self.assertEqual(find_problems(self.root), [])
-
-    def test_app_tests_running_keychain_tests_in_the_default_plan_is_a_problem(self):
-        write_package(self.root, "Alpha", ["AlphaTests"])
-        write_workspace(self.root, ["Alpha"])
-        write_plan(self.root, [["Alpha", "AlphaTests"]], app_skipped_tags=())
-
-        self.assertEqual(find_problems(self.root), ["__APP__Tests in __APP__.xctestplan does not skip the keychain tag"])
 
     def test_reports_test_target_missing_from_plan(self):
         write_package(self.root, "Alpha", ["AlphaTests", "BetaTests"])

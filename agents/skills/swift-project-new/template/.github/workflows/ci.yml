@@ -78,7 +78,7 @@ jobs:
           swift --version 2>&1 | tee /dev/stderr | grep -q "Swift version 6\.4"
 
       - name: Install SwiftLint, XcodeGen, checkmake and Vale
-        run: brew install swiftlint xcodegen checkmake vale
+        run: brew install swiftlint xcodegen checkmake vale pmd
 
       - name: make check-project
         run: make check-project
@@ -88,6 +88,9 @@ jobs:
 
       - name: make fmt-check
         run: make fmt-check
+
+      - name: make scan-duplicates
+        run: make scan-duplicates
 
   dead-code:
     name: Dead code scan

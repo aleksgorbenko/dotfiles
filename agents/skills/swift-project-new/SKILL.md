@@ -19,7 +19,7 @@ description: Create a new macOS app from an XcodeGen project.yml template with t
 | Part | Holds |
 |---|---|
 | `project.yml`, `xcconfigs/Config.xcconfig` | App Store and Direct targets (`APPSTORE`/`DIRECT` flags), SwiftKit products per channel (Sparkle in Direct only), unit and UI test targets, settings from the owner profile |
-| Test plans | full, unit, UI and Keychain plans written from the generated target IDs; demo variable `<APP>_DEMO=1` |
+| Test plans | full, unit and UI plans written from the generated target IDs; demo variable `<APP>_DEMO=1` |
 | `Makefile`, `scripts/` | build, run, install, tests, coverage, TSan, profiles, release gate, lint, scans, and every `package-*`, `preflight-*`, `setup-*`, `publish-*`, `submit-*` and `unpublish-direct` step, with script tests |
 | `homebrew/` | cask source; `make publish-direct` renders it into the owner's `homebrew-tap` repo |
 | `appstore/` | asc metadata, `app.json`, trial and activation in-app purchases, privacy answers |

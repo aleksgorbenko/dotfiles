@@ -397,7 +397,7 @@ quit-built-app:
 test-unit: check-test-plan quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' -testPlan __APP__-Unit -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
 
-.PHONY: test-coverage test-keychain
+.PHONY: test-coverage
 test-coverage: check-test-plan quit-built-app
 	WORKSPACE=$(WORKSPACE) SCHEME=$(SCHEME_APPSTORE) DESTINATION='$(DESTINATION)' XCODEBUILD_FLAGS='-derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS)' \
 		XCODEBUILD_LOG=$(XCODEBUILD_LOG) RESULT=$(COVERAGE_RESULT) COVERAGE_MIN=$(COVERAGE_MIN) scripts/test-coverage.sh
@@ -406,11 +406,6 @@ test-coverage: check-test-plan quit-built-app
 test-unit-tsan: check-test-plan quit-built-app
 	set -o pipefail; $(XCODEBUILD_PREPARE) TEST_RUNNER_TSAN_OPTIONS=halt_on_error=1 xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' \
 		-testPlan __APP__-Unit -enableThreadSanitizer YES -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
-
-.PHONY: test-keychain
-test-keychain: check-test-plan quit-built-app
-	set -o pipefail; $(XCODEBUILD_PREPARE) xcodebuild -workspace $(WORKSPACE) -scheme $(SCHEME_APPSTORE) -destination '$(DESTINATION)' \
-		-testPlan __APP__-Keychain -derivedDataPath $(TEST_DERIVED_DATA) $(XCODEBUILD_FLAGS) test $(XCODEBUILD_OUTPUT)
 
 .PHONY: test-ui
 test-ui: quit-built-app
@@ -429,7 +424,7 @@ check-release:
 	python3 scripts/check_warnings.py build.noindex/xcodebuild.log
 
 .PHONY: check-release-gates
-check-release-gates: check-project check-packages-resolved lint lint-workflows audit-images lint-analyze-full fmt-check test-scripts scan-secrets scan-dependencies scan-dead-code test-coverage test-keychain
+check-release-gates: check-project check-packages-resolved lint lint-workflows audit-images lint-analyze-full fmt-check test-scripts scan-secrets scan-dependencies scan-dead-code scan-duplicates test-coverage
 
 .PHONY: check-warnings
 check-warnings:
@@ -563,6 +558,15 @@ scan-dependencies:
 	osv-scanner scan source -r .
 
 OUTSKIRTS_FORMAT ?= xcode
+
+CPD_MINIMUM_TOKENS ?= 50
+CPD_FILE_LIST := build.noindex/cpd-files.txt
+
+.PHONY: scan-duplicates
+scan-duplicates:
+	mkdir -p build.noindex
+	command git ls-files '*.swift' ':!:**/Package.swift' > $(CPD_FILE_LIST)
+	pmd cpd --language swift --minimum-tokens $(CPD_MINIMUM_TOKENS) --file-list $(CPD_FILE_LIST) --format text
 
 .PHONY: scan-dead-code
 scan-dead-code:

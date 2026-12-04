@@ -1,70 +1,26 @@
 excluded:
   - build.noindex
   - "**/.build"
-  - "Packages/**/.build"
 
 opt_in_rules:
-  - empty_count
-  - first_where
-  - contains_over_filter_count
-  - contains_over_first_not_nil
-  - explicit_init
-  - redundant_nil_coalescing
-  - toggle_bool
-  - closure_spacing
-  - collection_alignment
-  - fatal_error_message
-  - overridden_super_call
-  - prefer_self_in_static_references
-  - identical_operands
-  - unowned_variable_capture
-  - unhandled_throwing_task
-  - private_swiftui_state
-  - direct_return
-  - self_binding
-  - shorthand_optional_binding
-  - yoda_condition
-  - convenience_type
-  - unneeded_parentheses_in_closure_argument
-  - untyped_error_in_catch
-  - discouraged_none_name
-  - empty_string
-  - empty_collection_literal
-  - prefer_zero_over_explicit_init
-  - reduce_into
-  - legacy_multiple
-  - weak_delegate
-  - prefer_key_path
-  - unneeded_throws_rethrows
-  - variable_shadowing
-  - number_separator
-  - force_unwrapping
-  - implicitly_unwrapped_optional
-  - implicit_return
-  - unused_parameter
-  - type_contents_order
-  - discouraged_optional_boolean
-  - discouraged_optional_collection
-  - flatmap_over_map_reduce
-  - contains_over_filter_is_empty
-  - contains_over_range_nil_comparison
-  - last_where
-  - sorted_first_last
-  - return_value_from_void_function
-  - redundant_type_annotation
-  - sorted_imports
-  - array_init
-  - unneeded_escaping
-  - lower_acl_than_parent
-  - explicit_top_level_acl
-  - file_name
-  - one_declaration_per_file
-  - multiline_arguments
+  - all
 
 disabled_rules:
   - opening_brace
   - trailing_comma
   - closure_parameter_position
+  - contrasted_opening_brace
+  - explicit_type_interface
+  - extension_access_modifier
+  - redundant_string_enum_value
+  - incompatible_concurrency_annotation
+  - redundant_self
+  - missing_docs
+  - required_deinit
+  - sorted_enum_cases
+  - prefer_nimble
+  - prefixed_toplevel_constant
+  - no_magic_numbers
 
 identifier_name:
   min_length: 2
@@ -78,6 +34,39 @@ line_length:
 
 file_length:
   warning: 500
+
+type_body_length:
+  warning: 500
+
+function_body_length:
+  warning: 30
+
+function_parameter_count:
+  warning: 4
+
+cyclomatic_complexity:
+  warning: 6
+  ignores_case_statements: true
+
+no_empty_block:
+  disabled_block_types: [initializer_bodies, function_bodies, closure_blocks]
+
+nesting:
+  type_level: 2
+  function_level: 3
+
+closure_body_length:
+  warning: 10
+  error: 20
+
+trailing_closure:
+  only_single_muted_parameter: true
+
+large_tuple:
+  warning: 2
+
+enum_case_associated_values_count:
+  warning: 2
 
 file_name:
   suffix_pattern: "(\\+.*|Protocol)"
@@ -139,4 +128,170 @@ custom_rules:
     regex: "[Nn]ormaliz|(?<!collection)(?<!scrollBounce)Behavior|\\bbehavior|[Ii]nitializ|[Ff]avorite|[Cc]anceled"
     match_kinds: [identifier, typeidentifier]
     message: "Use British spelling in our own names: normalise, behaviour, initialise, favourite, cancelled."
+    severity: error
+  guard_must_helper:
+    name: "Guard: must helper"
+    regex: "\\bguard\\s+(?!(?:await\\s+)?(?:(?:self|Self)\\.)?must[A-Z]\\w*\\()"
+    match_kinds: [keyword]
+    message: "A guard checks exactly one must helper: guard self.mustBeEditable(card) else."
+    severity: error
+  no_single_line_conditional:
+    name: "No single-line conditional"
+    regex: "\\b(if|guard|else)\\b[^\\n{]*\\{[^\\n{}]*[^\\s{}][^\\n{}]*\\}[ \\t]*(else\\b|$)"
+    excluded_match_kinds: [comment, doccomment]
+    message: "Put every if, else and guard body on its own lines, however short."
+    severity: error
+  no_case_pattern_check:
+    name: "No case pattern check"
+    regex: "\\b(?:if|guard|while)\\s+case\\b"
+    match_kinds: [keyword]
+    message: "Use a readable helper (card.textContent(), storage.inlineData()), not if case or guard case."
+    severity: error
+  no_optional_binding:
+    name: "No optional binding"
+    regex: "\\b(?:if|guard|while)\\s+(?:let|var|case)\\b|\\b(?:if|guard|while)\\b[^{\\n]*,\\s*(?:let|var|case)\\s"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Declare the value on its own line, then check it: let duplicates = ...; if duplicates.isEmpty { ... }."
+    severity: error
+  no_computed_property:
+    name: "No computed property"
+    regex: "\\bvar(?=\\s+(?!(?:body|title|description|typeDisplayRepresentation|caseDisplayRepresentations|displayRepresentation|appShortcuts|localizedStringResource|defaultQuery|id|errorDescription|failureReason|recoverySuggestion|debugDescription|testDescription|canBecomeKey|canBecomeMain|acceptsFirstResponder|isFlipped|intrinsicContentSize|runsForEachTargetApplicationUIConfiguration|isRecursive)\\b)\\w+\\s*:\\s*[^=\\n{]+\\{(?!\\s*(?:didSet|willSet)\\b)(?!\\s*get\\s*(?:set\\s*)?\\}))"
+    match_kinds: [keyword]
+    message: "Use a method (card.isLive()), not a computed property; only Apple protocol requirements may be computed."
+    severity: error
+  no_comment:
+    name: "No comment"
+    regex: "//(?!\\s*(swiftlint|swift-tools-version):)|/\\*"
+    match_kinds: [comment]
+    message: "Name things so the code reads without a comment; keep only MARK and swiftlint commands."
+    severity: error
+  no_doc_comment:
+    name: "No doc comment"
+    regex: "///|/\\*\\*"
+    match_kinds: [doccomment, doccomment.field]
+    message: "Name the type and method so they need no doc comment."
+    severity: error
+  no_try_optional:
+    name: "No try?"
+    regex: "\\btry\\?"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Handle or rethrow the error; try? hides it."
+    severity: error
+  no_default_case:
+    name: "No default case"
+    regex: "(?<!@unknown )\\bdefault\\s*:\\s*$"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "List every case; default hides a new case from the compiler."
+    severity: error
+  no_anonymous_argument:
+    name: "No anonymous closure argument"
+    regex: "\\$\\d"
+    match_kinds: [identifier]
+    message: "Name the closure parameter: { card in card.isPinned() }."
+    severity: error
+  no_ternary:
+    name: "No ternary"
+    regex: "\\S\\s+\\?\\s+\\S[^\\n]*\\s:\\s|(?m)^\\s*\\?\\s+\\S"
+    excluded_match_kinds: [comment, doccomment]
+    message: "Use an if expression, not a ternary."
+    severity: error
+  no_any_type:
+    name: "No Any type"
+    regex: "(?<!protocol \\w{1,80}: )\\b(Any|AnyObject|AnyHashable)\\b"
+    excluded: "(/System[A-Z][\\w+]*\\.swift$|Tests?/|TestSupport/)"
+    match_kinds: [typeidentifier, keyword]
+    message: "Use a concrete type or a generic with a protocol constraint."
+    severity: error
+  no_concurrency_escape:
+    name: "No concurrency escape hatch"
+    regex: "@unchecked\\s+Sendable|nonisolated\\(unsafe\\)|Task\\.detached|@preconcurrency"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Fix the isolation; never switch the compiler check off."
+    severity: error
+  banned_concurrency_api:
+    name: "Banned concurrency API"
+    regex: "\\b(DispatchQueue|DispatchGroup|DispatchSemaphore|DispatchWorkItem|OperationQueue|Thread|Timer|NSLock|NSRecursiveLock|os_unfair_lock)\\b"
+    match_kinds: [identifier, typeidentifier]
+    message: "Use Swift concurrency: async functions, actors, Task and AsyncSequence."
+    severity: error
+  banned_observation_api:
+    name: "Banned observation API"
+    regex: "\\bObservableObject\\b|@Published|\\bimport\\s+Combine\\b|@StateObject|@ObservedObject|@EnvironmentObject"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use @Observable and @State or @Environment."
+    severity: error
+  banned_logging_api:
+    name: "Banned logging API"
+    regex: "\\b(print|debugPrint|dump|NSLog)\\s*\\("
+    match_kinds: [identifier]
+    message: "Use os.Logger, or return the text to the caller."
+    severity: error
+  system_singleton_in_adapter:
+    name: "System singleton only in an adapter"
+    excluded: "(/System[A-Z][\\w+]*\\.swift|/__APP__/App/|/__APP__App\\.swift|/Preview/|Tests?/|TestSupport/)"
+    regex: "\\b(FileManager\\.default|NotificationCenter\\.default|DistributedNotificationCenter|UserDefaults\\.standard|NSWorkspace\\.shared|NSPasteboard\\.general|ProcessInfo\\.processInfo|Bundle\\.main|NSApplication\\.shared|NSApp\\b|NSScreen\\.(main|screens)|Date\\(\\)|Date\\.now|UUID\\(\\))"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Call the system only in a System\u2026 adapter behind a protocol, or at the composition root."
+    severity: error
+  no_polling:
+    name: "No polling"
+    excluded: "(/System[A-Z][\\w+]*\\.swift|Tests?/|TestSupport/)"
+    regex: "\\bwhile\\b[^{\\n]*\\{[^}]*\\bTask\\.sleep\\b"
+    excluded_match_kinds: [comment, doccomment]
+    message: "React to a notification or an AsyncSequence; never sleep in a loop and check again."
+    severity: error
+  no_bool_parameter:
+    name: "No Bool parameter"
+    regex: "\\bfunc\\s+\\w+\\s*(<[^>]*>)?\\s*\\([^)]*\\b\\w+\\s*:\\s*Bool\\b"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Replace the Bool flag with an enum or two methods."
+    severity: error
+  constant_name_has_number:
+    name: "Constant name has its number"
+    regex: "\\bstatic\\s+let\\s+(?![A-Za-z_]*\\d)(?!\\w*Per[A-Z])\\w+\\s*(:[^=\\n]+)?=\\s*[-+]?(\\.?(?!unsafeBitCast)\\w+\\()?[-+]?\\d"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Put the number and unit in the name: maxRetention7Days, pasteSettleDelay50Milliseconds."
+    severity: error
+  no_vague_name:
+    name: "No vague name"
+    regex: "\\b(let|var|func|case)\\s+(data|result|results|value|values|item|items|info|temp|tmp|obj|object|stuff|thing|things|val|res|ret|helper|manager|handle|process|doWork|doStuff)\\b"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Name what it is: the domain noun or the action, not data, result or value."
+    severity: error
+  no_vague_type_suffix:
+    name: "No vague type suffix"
+    regex: "\\b(class|struct|enum|actor|protocol)\\s+\\w*(Manager|Helper|Helpers|Util|Utils|Utility|Utilities|Handler|Wrapper|Impl|Base|Common|Misc)\\b"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Name the type for its one job: Service, Store, Reader, Writer, Formatter."
+    severity: error
+  no_type_in_name:
+    name: "No type in name"
+    regex: "\\b(let|var)\\s+\\w+(Array|List|Dictionary|Dict|Set|String|Int|Double|Bool)\\b"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Name the content (cards, cardsByID), not its type."
+    severity: error
+  no_single_letter_generic:
+    name: "No single-letter generic"
+    regex: "<\\s*[A-Z]\\s*[:,>]"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Name the generic for its role: <Content: View>, <Store: CardStoring>."
+    severity: error
+  final_class:
+    name: "Final class"
+    regex: "(?<!final )(?<!final)\\bclass\\s+[A-Z]"
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Mark every class final; use a protocol to share behaviour."
+    severity: error
+  no_hedge_words:
+    name: "No hedge or placeholder words"
+    regex: "(?i)\\b(for now|temporary|temporarily|simplified|simplification|hopefully|should work|in a real|placeholder|dummy|todo|fixme|hack|xxx)\\b"
+    excluded_match_kinds: [comment, doccomment]
+    message: "Finish the code; never leave hedges, stubs or TODOs."
+    severity: error
+  no_magic_number:
+    name: "No magic number"
+    excluded: "(Tests?/|TestSupport/)"
+    regex: "(?<!\\blet\\s{1,3}[A-Za-z_]{0,60}\\d\\w{0,60}[^\\n]{0,120})(?<!\\blet\\s{1,3}\\w{0,60}Per[A-Z]\\w{0,60}[^\\n]{0,120})(?<!\\bcase\\s{1,3}\\w{1,60}\\s{0,3}=\\s{0,3})(?<![\\w.])(?<!macOS )(?<!iOS )(?<!/ )(?:[2-9]|\\d{2,})(?:[._]?\\d)*\\b"
+    match_kinds: [number]
+    message: "Name the number in a constant with its unit: static let maxRetention7Days = 7."
     severity: error

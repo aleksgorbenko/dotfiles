@@ -37,7 +37,6 @@ destination() {
     vale/*) echo ".$1" ;;
     PrivacyInfo.xcprivacy) echo "$app/PrivacyInfo.xcprivacy" ;;
     app/app.entitlements) echo "$app/$app.entitlements" ;;
-    app/app-Debug.entitlements) echo "$app/$app-Debug.entitlements" ;;
     app/app-Direct.entitlements) echo "$app/$app-Direct.entitlements" ;;
     app/Direct-Info.plist) echo "$app/$app-Direct-Info.plist" ;;
     homebrew/cask.rb) echo "homebrew/$slug.rb" ;;
@@ -64,7 +63,7 @@ import SwiftUI
 
 @main
 internal struct ${app}App: App {
-    var body: some Scene {
+    internal var body: some Scene {
         WindowGroup {
             Text("$app")
                 .padding()
@@ -78,8 +77,10 @@ import Testing
 
 @testable import $app
 
-@Suite internal struct ${app}Tests {
-    @Test func launches() {
+@Suite
+internal struct ${app}Tests {
+    @Test
+    internal func launches() {
         #expect(Bool(true))
     }
 }
@@ -88,9 +89,9 @@ EOF
 cat > "$dir/${app}UITests/${app}UITests.swift" <<EOF
 import XCTest
 
-internal nonisolated final class ${app}UITests: XCTestCase {
+nonisolated internal final class ${app}UITests: XCTestCase {
     @MainActor
-    func testLaunches() {
+    internal func testLaunches() {
         let app = XCUIApplication()
         app.launch()
         XCTAssertEqual(app.state, .runningForeground)
@@ -98,7 +99,7 @@ internal nonisolated final class ${app}UITests: XCTestCase {
 }
 EOF
 
-for plan in "$app" "$app-Unit" "$app-UI" "$app-Keychain"; do echo "{}" > "$dir/$plan.xctestplan"; done
+for plan in "$app" "$app-Unit" "$app-UI"; do echo "{}" > "$dir/$plan.xctestplan"; done
 (cd "$dir" && xcodegen generate --spec project.yml --quiet)
 python3 "$skill/write-test-plans.py" "$dir" "$app" "$demo_variable"
 (cd "$dir" && xcodegen generate --spec project.yml --quiet)

@@ -35,10 +35,9 @@ def main(directory, app, demo_variable):
     ids = target_ids((root / f"{app}.xcodeproj" / "project.pbxproj").read_text())
     unit, ui = f"{app}Tests", f"{app}UITests"
     plans = {
-        f"{app}.xctestplan": [(unit, {"parallelizable": True, "skippedTags": {"tags": ["keychain"]}})],
-        f"{app}-Unit.xctestplan": [(unit, {"parallelizable": True, "skippedTags": {"tags": ["integration", "keychain"]}})],
+        f"{app}.xctestplan": [(unit, {"parallelizable": True})],
+        f"{app}-Unit.xctestplan": [(unit, {"parallelizable": True, "skippedTags": {"tags": ["integration"]}})],
         f"{app}-UI.xctestplan": [(ui, {"parallelizable": False})],
-        f"{app}-Keychain.xctestplan": [(unit, {"selectedTags": {"tags": ["keychain"]}})],
     }
     for name, targets in plans.items():
         text = json.dumps(plan(app, ids, demo_variable, targets), indent=2, separators=(",", " : "))

@@ -146,8 +146,6 @@ targets:
         PRODUCT_NAME: $(APP_NAME)
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE $(inherited)
       configs:
-        Debug:
-          CODE_SIGN_ENTITLEMENTS: __APP__/__APP__-Debug.entitlements
         Release-Direct:
           CODE_SIGN_ENTITLEMENTS: __APP__/__APP__-Direct.entitlements
           ENABLE_HARDENED_RUNTIME: YES
@@ -235,7 +233,6 @@ schemes:
       testPlans:
         - path: __APP__-Unit.xctestplan
         - path: __APP__-UI.xctestplan
-        - path: __APP__-Keychain.xctestplan
 
   __APP__-Direct:
     templates: [__APP__Scheme]

@@ -14,11 +14,11 @@
 |---|---|---|
 | Release gate | `make check-release` | Before every package |
 | Coverage floor 80% (views excluded) | `make test-coverage` | Xcode Cloud, release gate |
-| Keychain tests | `make test-keychain` | Release gate, local only |
 | No warnings | `make check-warnings XCODEBUILD_LOG=…` | Release gate |
 | Analyzer rules | `make lint-analyze` | Release gate |
 | Lint, prose, spelling, vocabulary | `make lint` | Pre-commit |
 | Dead code (outskirts; code only tests use counts as unused) | `make scan-dead-code` | macOS CI, release gate |
+| Duplicate code (PMD CPD, 50 tokens) | `make scan-duplicates` | macOS CI, release gate |
 | Package locks match Xcode Cloud | `make check-packages-resolved` | Release gate |
 | Secret and dependency scans | `make scan-secrets`, `make scan-dependencies` | Every pull request (Linux) |
 | Thread Sanitizer | `make test-unit-tsan` | Pull requests on macOS CI |

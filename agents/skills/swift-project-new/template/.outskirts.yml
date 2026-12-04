@@ -6,5 +6,7 @@ schemes:
 exclude_tests: true
 relative_results: true
 disable_update_check: true
+retain_swift_ui_previews: true
+retain_encodable_properties: true
 report_exclude:
   - "**/Generated/**"
