@@ -7,7 +7,8 @@ description: Decide which failures a macOS app sends to Sentry (errors only), wi
 
 ## The test
 
-- Send a failure only when a developer would change code because of it.
+- Handle every failure the code can handle: create the missing folder, retry, rebuild, ask the user. No fallback that hides a fault.
+- Send only what the app cannot recover from and a developer must fix in code.
 - Everything else is logged with `os.Logger` and shown to the user if they need to act.
 
 ## Classes
@@ -18,8 +19,8 @@ description: Decide which failures a macOS app sends to Sentry (errors only), wi
 |---|---|---|
 | Crash | uncaught exception, `fatalError`, trap, signal | the SDK sends it; never capture it again |
 | Broken invariant | `@unknown default` hit, own stored data fails to decode, own database write or migration fails, own file write fails, Keychain `OSStatus` other than not-found or user-cancel, StoreKit verification or unknown result, server reply our code cannot parse, a service the app needs did not start | yes, as an error |
-| Recovered fault | corrupt database rebuilt, fallback directory used, unverified entitlement skipped | no, log only |
-| Other app changed | browser database or JSON format no longer parses, AppleScript reply no longer parses | no, log only |
+| Handled in code | missing folder created, corrupt cache rebuilt, unverified entitlement skipped | no, log only |
+| Other app changed | browser database or JSON format no longer parses, AppleScript reply no longer parses | yes, as an error, once per app per run |
 | User or environment | user cancelled, permission not granted or denied, offline, timeout, target app not running, file the user deleted, wrong licence key, 4xx, 429, third-party 5xx | no, log only |
 | Hang, watchdog kill | main thread blocked, out-of-memory kill | SDK options, not code; keep hang tracking off until MetricKit hang reports replace it |
 
