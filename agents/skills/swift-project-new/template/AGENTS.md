@@ -30,6 +30,7 @@
 | Domain objects and vocabulary | `DOMAIN.md` |
 | Packages, targets and where new code goes | `PACKAGES.md` |
 | Decisions and their reasons | `docs/adr/` |
+| Every error, sent to Sentry or not | `docs/errors.md` |
 | App Store files | `appstore/README.md` |
 | Feature designs (services, protocols) | `docs/design/` |
 | Setup, checks, release steps | `README.md`, `make help` |

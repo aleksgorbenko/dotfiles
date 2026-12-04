@@ -40,6 +40,7 @@ buildServer.json
 docs/*
 !docs/design/
 !docs/adr/
+!docs/errors.md
 
 # Secrets
 .env
