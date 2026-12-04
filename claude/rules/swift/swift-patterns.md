@@ -129,3 +129,4 @@ KeyboardShortcuts.onKeyDown(for: .toggleApp) { [weak self] in … }
 
 See skill: `swift-actor-persistence` for actor-based persistence patterns.
 See skill: `swift-protocol-di-testing` for protocol-based DI and testing.
+See skill: `swift-error-reporting` before writing a catch block, a throwing function or an error case: decide its `alertSeverity()` and its `docs/errors.md` row in the same change.
