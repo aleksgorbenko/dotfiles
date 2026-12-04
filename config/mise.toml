@@ -15,6 +15,7 @@ uv = "latest"
 "npm:markdownlint-cli2" = "latest"
 "npm:ctx7" = "latest"
 "npm:hyperframes" = "0.7.71"
+"pipx:ddgs" = "latest"
 
 [settings]
 lockfile = true
