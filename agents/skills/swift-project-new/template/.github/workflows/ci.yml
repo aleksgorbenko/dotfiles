@@ -75,7 +75,9 @@ jobs:
       - name: Require Swift 6.4
         run: |
           xcodebuild -version
-          swift --version 2>&1 | tee /dev/stderr | grep -q "Swift version 6\.4"
+          swift_version="$(swift --version 2>&1)"
+          echo "$swift_version"
+          grep -q "Swift version 6\.4" <<<"$swift_version"
 
       - name: Install SwiftLint, XcodeGen, checkmake and Vale
         run: brew install swiftlint xcodegen checkmake vale pmd
@@ -130,7 +132,9 @@ jobs:
       - name: Require Swift 6.4
         run: |
           xcodebuild -version
-          swift --version 2>&1 | tee /dev/stderr | grep -q "Swift version 6\.4"
+          swift_version="$(swift --version 2>&1)"
+          echo "$swift_version"
+          grep -q "Swift version 6\.4" <<<"$swift_version"
 
       - name: Trust package plugins and macros
         run: sh ci_scripts/ci_post_clone.sh
